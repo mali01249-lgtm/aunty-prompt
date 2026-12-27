@@ -1071,15 +1071,39 @@ function closeBoards() {
 function addToBoardMenu(itemId) {
   document.getElementById("galleryMenu")?.remove();
   if (!boards.length) { alert("Create a board first"); return; }
-  const names = boards.map((b, i) => (i+1) + ". " + b.name).join("\n");
-  const choice = prompt("Add to board:\n" + names + "\n\nEnter number");
-  const idx = parseInt(choice) - 1;
-  if (isNaN(idx) || !boards[idx]) return;
-  const b = boards[idx];
-  if (!b.imageIds) b.imageIds = [];
-  if (!b.imageIds.includes(itemId)) b.imageIds.push(itemId);
-  saveData();
-  alert("Added to " + b.name);
+  const existing = document.getElementById("boardPicker");
+  if (existing) existing.remove();
+  const picker = document.createElement("div");
+  picker.id = "boardPicker";
+  picker.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:50;display:flex;align-items:flex-end;justify-content:center;";
+  const box = document.createElement("div");
+  box.style.cssText = "background:var(--card);width:100%;max-width:400px;border-radius:16px 16px 0 0;padding:16px;max-height:60vh;overflow-y:auto;";
+  box.innerHTML = `<div style="font-weight:600;margin-bottom:12px;text-align:center">Add to board</div>`;
+  boards.forEach(b => {
+    const already = (b.imageIds || []).includes(itemId);
+    const row = document.createElement("div");
+    row.style.cssText = "padding:12px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;align-items:center;";
+    row.innerHTML = `<span>${b.name}</span><span style="color:${already ? "var(--accent)" : "var(--muted)"}">${already ? "✓" : ""}</span>`;
+    row.onclick = () => {
+      if (!b.imageIds) b.imageIds = [];
+      if (already) {
+        b.imageIds = b.imageIds.filter(id => id !== itemId);
+      } else {
+        b.imageIds.push(itemId);
+      }
+      saveData();
+      picker.remove();
+    };
+    box.appendChild(row);
+  });
+  const cancel = document.createElement("button");
+  cancel.textContent = "Cancel";
+  cancel.style.cssText = "width:100%;margin-top:12px;background:var(--border);color:var(--text)";
+  cancel.onclick = () => picker.remove();
+  box.appendChild(cancel);
+  picker.appendChild(box);
+  picker.onclick = (e) => { if (e.target === picker) picker.remove(); };
+  document.body.appendChild(picker);
 }
 
 function switchTab(tab) {
