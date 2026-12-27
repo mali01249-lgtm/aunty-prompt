@@ -185,58 +185,58 @@ let lightboxItems = [], lightboxIndex = 0;
 
 const steps = [
   {name:"Identity", key:null},
-  {name:"Face", key:"face", items:[
+  {name:"Face", key:"face", folder:"face-refs", items:[
     {id:"oval",label:"Oval",file:"F01-Oval.png"},{id:"round",label:"Round",file:"F02-Round.png"},
     {id:"square",label:"Square",file:"F03-Square.png"},{id:"heart",label:"Heart",file:"F04-Heart.png"},
     {id:"oblong",label:"Oblong",file:"F05-Oblong.png"},{id:"diamond",label:"Diamond",file:"F06-Diamond.png"}
   ]},
-  {name:"Body", key:"body", items:[
+  {name:"Body", key:"body", folder:"body-shapes", items:[
     {id:"thick",label:"Thick Curvy",file:"B01-Thick-Curvy.png"},{id:"plump",label:"Plump Soft",file:"B02-Plump-Soft.png"},
     {id:"hourglass",label:"Hourglass",file:"B03-Hourglass.png"},{id:"pear",label:"Pear",file:"B04-Pear.png"},
     {id:"defined",label:"Defined Waist",file:"B05-Defined-Waist-Fuller-Hips.png"},{id:"fuller",label:"Fuller All Over",file:"B06-Fuller-All-Over.png"}
   ]},
-  {name:"Breast Shape", key:"breast", items:[
+  {name:"Breast Shape", key:"breast", folder:"breast-shapes", items:[
     {id:"round",label:"Round",file:"BR01-Round.png"},{id:"teardrop",label:"Teardrop",file:"BR02-Teardrop.png"},
     {id:"sideset",label:"Side Set",file:"BR03-Side-Set.png"},{id:"bell",label:"Bell",file:"BR04-Bell.png"}
   ]},
-  {name:"Clothing", key:"clothing", items:[
+  {name:"Clothing", key:"clothing", folder:"clothing", items:[
     {id:"cotton",label:"Cotton Saree",file:"C01-Cotton-Saree.png"},{id:"silk",label:"Silk Saree",file:"C02-Silk-Saree.png"},
     {id:"loose",label:"Loose Salwar",file:"C03-Loose-Salwar-Kameez.png"},{id:"fitted",label:"Fitted Salwar",file:"C04-Fitted-Salwar-Kameez.png"},
     {id:"house",label:"House Dress",file:"C05-House-Dress.png"},{id:"western",label:"Western Casual",file:"C06-Western-Casual.png"}
   ]},
-  {name:"Scarf / Hijab", key:"scarf", items:[
+  {name:"Scarf / Hijab", key:"scarf", folder:"scarf-hijab", items:[
     {id:"loose",label:"Loose Scarf",file:"S01-Loose-Scarf.png"},{id:"plain",label:"Plain Hijab",file:"S02-Plain-Hijab.png"},
     {id:"patterned",label:"Patterned Hijab",file:"S03-Patterned-Hijab.png"},{id:"none",label:"No Covering",file:"S04-No-Covering.png"},
     {id:"dupatta",label:"Sheer Dupatta",file:"S05-Sheer-Dupatta.png"}
   ]},
-  {name:"Clothing Fit", key:"fit", items:[
+  {name:"Clothing Fit", key:"fit", folder:"clothing-fit", items:[
     {id:"loose",label:"Loose",file:"CF01-Loose.png"},{id:"fitted",label:"Fitted",file:"CF02-Fitted.png"},
     {id:"tight",label:"Tight",file:"CF03-Tight.png"},{id:"open",label:"Slightly Open",file:"CF04-Slightly-Open.png"}
   ]},
-  {name:"Makeup", key:"makeup", items:[
+  {name:"Makeup", key:"makeup", folder:"makeup", items:[
     {id:"none",label:"No Makeup",file:"M01-No-Makeup.png"},{id:"light",label:"Everyday Light",file:"M02-Everyday-Light.png"},
     {id:"bindi",label:"Traditional Bindi",file:"M03-Traditional-Bindi.png"},{id:"glam",label:"Soft Glam",file:"M04-Soft-Glam.png"},
     {id:"bold",label:"Bold Lipstick",file:"M05-Bold-Lipstick.png"},{id:"kajal",label:"Kajal Simple",file:"M06-Kajal-Simple.png"}
   ]},
-  {name:"Lips", key:"lips", items:[
+  {name:"Lips", key:"lips", folder:"lips", items:[
     {id:"thin",label:"Thin",file:"L01-Thin.png"},{id:"medium",label:"Medium",file:"L02-Medium.png"},
     {id:"full",label:"Full",file:"L03-Full.png"},{id:"veryfull",label:"Very Full",file:"L04-Very-Full.png"},
     {id:"nude",label:"Nude",file:"L05-Nude.png"},{id:"rose",label:"Rose",file:"L06-Rose.png"},
     {id:"berry",label:"Berry",file:"L07-Berry.png"},{id:"red",label:"Red",file:"L08-Red.png"},{id:"none",label:"None",file:"L09-None.png"}
   ]},
-  {name:"Hair", key:"hair", items:[
+  {name:"Hair", key:"hair", folder:"hair", items:[
     {id:"tied",label:"Tied Back",file:"H01-Tied-Back.png"},{id:"loose",label:"Loose",file:"H02-Loose.png"},
     {id:"bun",label:"Bun",file:"H03-Bun.png"},{id:"half",label:"Half Up",file:"H04-Half-Up.png"}
   ]},
-  {name:"Expression", key:"expression", items:[
+  {name:"Expression", key:"expression", folder:"expression", items:[
     {id:"neutral",label:"Neutral",file:"E01-Neutral.png"},{id:"smile",label:"Slight Smile",file:"E02-Slight-Smile.png"},
     {id:"away",label:"Looking Away",file:"E03-Looking-Away.png"},{id:"tired",label:"Tired",file:"E04-Tired.png"}
   ]},
-  {name:"Setting", key:"setting", items:[
+  {name:"Setting", key:"setting", folder:"setting", items:[
     {id:"kitchen",label:"Kitchen",file:"SET01-Kitchen.png"},{id:"living",label:"Living Room",file:"SET02-Living-Room.png"},
     {id:"bedroom",label:"Bedroom",file:"SET03-Bedroom.png"},{id:"hallway",label:"Hallway",file:"SET04-Hallway.png"}
   ]},
-  {name:"Pose", key:"pose", items:[
+  {name:"Pose", key:"pose", folder:"pose", items:[
     {id:"standing",label:"Standing",file:"P01-Standing.png"},{id:"sitting",label:"Sitting",file:"P02-Sitting.png"},
     {id:"leaning",label:"Leaning",file:"P03-Leaning.png"},{id:"threequarter",label:"Three Quarter",file:"P04-Three-Quarter.png"}
   ]},
@@ -275,8 +275,7 @@ async function syncToR2() {
     const res = await fetch(url, {
       method: "PUT",
       headers: {
-        "Content-Type": "application/json",
-        "Authorization": "AWS4-HMAC-SHA256 Credential=" + R2_ACCESS_KEY + "/" + new Date().toISOString().slice(0,8) + "/auto/s3/aws4_request"
+        "Content-Type": "application/json"
       },
       body
     });
@@ -333,7 +332,9 @@ function renderGrid(i) {
     pin.className = "pin";
     pin.onclick = () => selectItem(i, item.id, pin);
     if (item.file) {
-      pin.innerHTML = `<img src="refs/${item.file}" alt="${item.label}"><div class="label">${item.label}</div><div class="check">✓</div>`;
+      const folder = step.folder || "";
+      const src = R2_PUBLIC + "/" + (folder ? folder + "/" : "") + item.file;
+      pin.innerHTML = `<img src="${src}" alt="${item.label}"><div class="label">${item.label}</div><div class="check">✓</div>`;
     } else {
       pin.innerHTML = `<div class="label" style="padding:20px 8px;text-align:center">${item.label}</div><div class="check">✓</div>`;
     }
