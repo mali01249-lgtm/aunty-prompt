@@ -62,7 +62,7 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
 .detail-btns { display: flex; gap: 6px; margin: 12px 0; }
 .detail-btns button { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px; font-size: 13px; flex: 1; }
 .detail-btns button.active { background: var(--accent); color: white; }
-.output { background: var(--card); border-radius: 12px; padding: 16px; margin-top: 10px; white-space: pre-wrap; font-size: 13px; line-height: 1.45; }
+.output { background: var(--card); border-radius: 12px; padding: 16px; margin-top: 10px; white-space: pre-wrap; font-size: 13px; line-height: 1.45; min-height: 80px; }
 .copy-btn, .save-btn { margin-top: 8px; width: 100%; }
 .add-bar { display: flex; gap: 8px; margin-bottom: 10px; }
 .add-bar input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); }
@@ -90,7 +90,7 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
       <button onclick="setDetail('medium')">Medium</button>
       <button onclick="setDetail('detailed')">Detailed</button>
     </div>
-    <div class="output" id="output"></div>
+    <div class="output" id="output">Your prompt will appear here.</div>
     <button class="copy-btn" onclick="copyPrompt()">Copy</button>
     <button class="save-btn" onclick="saveLook()">Save look</button>
     <details class="extra" style="margin-top:16px">
@@ -355,7 +355,7 @@ function updateNav() {
   document.getElementById("progressBar").style.width = ((current + 1) / steps.length * 100) + "%";
   document.getElementById("backBtn").style.display = current > 0 ? "" : "none";
   document.getElementById("nextBtn").style.display = current < steps.length - 1 ? "" : "none";
-  document.getElementById("generateBtn").style.display = current === steps.length - 1 ? "" : "none";
+  document.getElementById("generateBtn").style.display = current >= 1 ? "" : "none";
   document.querySelectorAll(".screen").forEach((s, i) => s.classList.toggle("active", i === current));
 }
 
@@ -390,7 +390,10 @@ function generate() {
   prompt += "Ordinary phone snapshot, realistic, East London domestic.";
   document.getElementById("output").textContent = prompt;
   document.getElementById("outputScreen").classList.add("active");
-  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.querySelectorAll("#screens .screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("stepLabel").textContent = "Prompt";
+  document.getElementById("generateBtn").style.display = "none";
+  document.getElementById("nextBtn").style.display = "none";
 }
 
 function copyPrompt() {
