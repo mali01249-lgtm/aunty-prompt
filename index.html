@@ -1,1 +1,669 @@
-FROM_FILE
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sylheti Aunty</title>
+<style>
+:root {
+  --bg: #111;
+  --card: #1a1a1a;
+  --text: #eee;
+  --muted: #999;
+  --accent: #e60023;
+  --border: #333;
+}
+body.light {
+  --bg: #f7f7f7;
+  --card: #fff;
+  --text: #111;
+  --muted: #666;
+  --border: #ddd;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+.header { padding: 16px 20px 8px; background: var(--card); position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--border); }
+.progress { height: 3px; background: var(--border); border-radius: 2px; margin: 8px 0 4px; }
+.progress-bar { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+.step-label { font-size: 13px; color: var(--muted); }
+h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+.container { max-width: 1000px; margin: 0 auto; padding: 16px 16px 90px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.pin { background: var(--card); border-radius: 12px; overflow: hidden; cursor: pointer; position: relative; }
+.pin.selected { outline: 3px solid var(--accent); outline-offset: -1px; }
+.pin img { width: 100%; height: 180px; object-fit: cover; display: block; }
+.pin .label { padding: 6px 8px 10px; font-size: 12px; font-weight: 500; }
+.check { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; background: var(--accent); color: white; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 12px; }
+.pin.selected .check { display: flex; }
+.tab-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); display: flex; z-index: 20; }
+.tab-bar button { flex: 1; padding: 12px 4px; border: none; background: none; font-size: 11px; color: var(--muted); }
+.tab-bar button.active { color: var(--accent); font-weight: 600; }
+.tab-content { display: none; padding-bottom: 20px; }
+.tab-content.active { display: block; }
+.filter-bar { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 10px; font-size: 12px; }
+.filter-bar select, .chip { padding: 5px 10px; border-radius: 16px; border: 1px solid var(--border); background: var(--card); color: var(--text); }
+.chip.active { background: var(--accent); color: white; border-color: var(--accent); }
+.masonry { column-count: 2; column-gap: 6px; }
+.masonry img, .masonry video, .masonry .item { width: 100%; margin-bottom: 6px; border-radius: 8px; display: block; break-inside: avoid; cursor: pointer; background: var(--card); }
+@media (min-width: 600px) { .masonry { column-count: 3; column-gap: 8px; } }
+.lightbox { position: fixed; inset: 0; background: #000; z-index: 100; display: none; align-items: center; justify-content: center; }
+.lightbox img, .lightbox video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.lightbox .close { position: absolute; top: 16px; right: 16px; color: white; font-size: 28px; background: none; border: none; z-index: 101; }
+.nav { position: fixed; bottom: 60px; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); padding: 10px 16px; z-index: 15; }
+.nav-inner { max-width: 1000px; margin: 0 auto; display: flex; gap: 10px; }
+button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font-weight: 600; cursor: pointer; background: var(--accent); color: white; }
+.btn-back { background: var(--border); color: var(--text); }
+.screen { display: none; }
+.screen.active { display: block; }
+.identity input { width: 100%; padding: 12px; margin: 6px 0 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 16px; background: var(--card); color: var(--text); }
+.diaspora { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.diaspora button { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 10px; font-size: 13px; }
+.diaspora button.selected { background: var(--accent); color: white; border-color: var(--accent); }
+.detail-btns { display: flex; gap: 6px; margin: 12px 0; }
+.detail-btns button { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px; font-size: 13px; flex: 1; }
+.detail-btns button.active { background: var(--accent); color: white; }
+.output { background: var(--card); border-radius: 12px; padding: 16px; margin-top: 10px; white-space: pre-wrap; font-size: 13px; line-height: 1.45; }
+.copy-btn, .save-btn { margin-top: 8px; width: 100%; }
+.add-bar { display: flex; gap: 8px; margin-bottom: 10px; }
+.add-bar input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); }
+.character-page { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 30; overflow-y: auto; padding: 16px 16px 90px; }
+.character-page.active { display: block; }
+.char-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.char-header button { flex: none; padding: 8px 14px; }
+.play-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: white; border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Sylheti Aunty</h1>
+  <div class="step-label" id="stepLabel">Identity</div>
+  <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+</div>
+<div class="container">
+<div class="tab-content active" id="tab-generator">
+  <div id="screens"></div>
+  <div id="outputScreen" class="screen">
+    <div class="detail-btns">
+      <button class="active" onclick="setDetail('short')">Short</button>
+      <button onclick="setDetail('medium')">Medium</button>
+      <button onclick="setDetail('detailed')">Detailed</button>
+    </div>
+    <div class="output" id="output"></div>
+    <button class="copy-btn" onclick="copyPrompt()">Copy</button>
+    <button class="save-btn" onclick="saveLook()">Save look</button>
+    <details class="extra" style="margin-top:16px">
+      <summary>Additional prompts</summary>
+      <div class="extra-btns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+        <button onclick="genExtra('facecard')">Face card</button>
+        <button onclick="genExtra('side')">Side profile</button>
+        <button onclick="genExtra('rear')">Rear view</button>
+        <button onclick="genExtra('selfie')">Selfie</button>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-saved">
+  <div style="font-weight:600;margin-bottom:6px">Saved looks</div>
+  <div class="filter-bar" id="savedFilters">
+    <select id="filterAge" onchange="renderSaved()"><option value="">Age</option><option>30-35</option><option>36-40</option><option>41-45</option><option>46+</option></select>
+    <select id="filterDiaspora" onchange="renderSaved()"><option value="">Diaspora</option><option>Freshy</option><option>Long-term settled</option><option>Second generation</option><option>Traditional</option><option>Modern</option><option>Bold</option></select>
+    <select id="filterBody" onchange="renderSaved()"><option value="">Body</option><option>thick</option><option>plump</option><option>hourglass</option><option>pear</option></select>
+  </div>
+  <div class="masonry" id="savedMasonry"></div>
+</div>
+
+<div class="tab-content" id="tab-gallery">
+  <div style="font-weight:600;margin-bottom:6px">Gallery</div>
+  <div class="filter-bar" id="galleryFilters">
+    <button class="chip active" onclick="setGalleryFilter('desi','all',this)">All</button>
+    <button class="chip" onclick="setGalleryFilter('desi','desi',this)">Desi</button>
+    <button class="chip" onclick="setGalleryFilter('desi','nondes',this)">Non-Desi</button>
+    <button class="chip" onclick="setGalleryFilter('type','image',this)">Images</button>
+    <button class="chip" onclick="setGalleryFilter('type','video',this)">Videos</button>
+  </div>
+  <div class="add-bar">
+    <input type="file" id="fileUpload" accept="image/*,video/*" multiple style="display:none" onchange="handleFiles(this.files)">
+    <button onclick="document.getElementById('fileUpload').click()">Upload</button>
+    <input id="pasteInput" placeholder="Paste image, Reddit or video link" onpaste="handlePaste(event)" onkeydown="if(event.key==='Enter')handleLink(this.value)">
+    <button onclick="handleLink(document.getElementById('pasteInput').value)">Add</button>
+  </div>
+  <div class="masonry" id="galleryMasonry"></div>
+</div>
+
+<div class="tab-content" id="tab-settings">
+  <div style="font-weight:600;margin-bottom:12px">Settings</div>
+  <button class="save-btn" onclick="connectDrive()">Connect / Reconnect Drive</button>
+  <div id="driveStatus" style="font-size:13px;color:var(--muted);margin-top:12px">Not connected</div>
+  <button class="save-btn" style="margin-top:20px;background:var(--border);color:var(--text)" onclick="toggleTheme()">Toggle light / dark</button>
+  <p style="font-size:13px;color:var(--muted);margin-top:16px">Saves sync to Google Drive when connected. Gallery and Saved use local + Drive storage.</p>
+</div>
+</div>
+
+<div class="character-page" id="charPage">
+  <div class="char-header">
+    <button onclick="closeCharPage()">✕</button>
+    <div id="charTitle" style="font-weight:600;flex:1"></div>
+  </div>
+  <div id="charContent"></div>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <button class="close" onclick="closeLightbox()">✕</button>
+  <img id="lbImg" style="display:none">
+  <video id="lbVideo" controls style="display:none"></video>
+</div>
+
+<div class="tab-bar">
+  <button class="active" onclick="switchTab('generator')">Generator</button>
+  <button onclick="switchTab('saved')">Saved</button>
+  <button onclick="switchTab('gallery')">Gallery</button>
+  <button onclick="switchTab('settings')">Settings</button>
+</div>
+
+<div class="nav" id="genNav"><div class="nav-inner">
+  <button class="btn-back" id="backBtn" onclick="prevStep()" style="display:none">Back</button>
+  <button class="btn-next" id="nextBtn" onclick="nextStep()">Next</button>
+  <button class="btn-generate" id="generateBtn" onclick="generate()" style="display:none">Generate</button>
+</div></div>
+
+<script>
+const CLIENT_ID = "933932954458-pmt4kukjf9edkvaj9b2tm2i7rpe495r9.apps.googleusercontent.com";
+let tokenClient, gapiInited = false, gisInited = false;
+let saved = JSON.parse(localStorage.getItem("auntyLooks") || "[]");
+let galleryItems = JSON.parse(localStorage.getItem("auntyGallery") || "[]");
+let current = 0, detailLevel = "short", selections = {};
+let galleryFilter = { desi: "all", type: "all" };
+let lightboxItems = [], lightboxIndex = 0;
+
+const steps = [
+  {name:"Identity", key:null},
+  {name:"Face", key:"face", items:[
+    {id:"oval",label:"Oval",file:"F01-Oval.png"},{id:"round",label:"Round",file:"F02-Round.png"},
+    {id:"square",label:"Square",file:"F03-Square.png"},{id:"heart",label:"Heart",file:"F04-Heart.png"},
+    {id:"oblong",label:"Oblong",file:"F05-Oblong.png"},{id:"diamond",label:"Diamond",file:"F06-Diamond.png"}
+  ]},
+  {name:"Body", key:"body", items:[
+    {id:"thick",label:"Thick Curvy",file:"B01-Thick-Curvy.png"},{id:"plump",label:"Plump Soft",file:"B02-Plump-Soft.png"},
+    {id:"hourglass",label:"Hourglass",file:"B03-Hourglass.png"},{id:"pear",label:"Pear",file:"B04-Pear.png"},
+    {id:"defined",label:"Defined Waist",file:"B05-Defined-Waist-Fuller-Hips.png"},{id:"fuller",label:"Fuller All Over",file:"B06-Fuller-All-Over.png"}
+  ]},
+  {name:"Breast Shape", key:"breast", items:[
+    {id:"round",label:"Round",file:"BR01-Round.png"},{id:"teardrop",label:"Teardrop",file:"BR02-Teardrop.png"},
+    {id:"sideset",label:"Side Set",file:"BR03-Side-Set.png"},{id:"bell",label:"Bell",file:"BR04-Bell.png"}
+  ]},
+  {name:"Clothing", key:"clothing", items:[
+    {id:"cotton",label:"Cotton Saree",file:"C01-Cotton-Saree.png"},{id:"silk",label:"Silk Saree",file:"C02-Silk-Saree.png"},
+    {id:"loose",label:"Loose Salwar",file:"C03-Loose-Salwar-Kameez.png"},{id:"fitted",label:"Fitted Salwar",file:"C04-Fitted-Salwar-Kameez.png"},
+    {id:"house",label:"House Dress",file:"C05-House-Dress.png"},{id:"western",label:"Western Casual",file:"C06-Western-Casual.png"}
+  ]},
+  {name:"Scarf / Hijab", key:"scarf", items:[
+    {id:"loose",label:"Loose Scarf",file:"S01-Loose-Scarf.png"},{id:"plain",label:"Plain Hijab",file:"S02-Plain-Hijab.png"},
+    {id:"patterned",label:"Patterned Hijab",file:"S03-Patterned-Hijab.png"},{id:"none",label:"No Covering",file:"S04-No-Covering.png"},
+    {id:"dupatta",label:"Sheer Dupatta",file:"S05-Sheer-Dupatta.png"}
+  ]},
+  {name:"Clothing Fit", key:"fit", items:[
+    {id:"loose",label:"Loose",file:"CF01-Loose.png"},{id:"fitted",label:"Fitted",file:"CF02-Fitted.png"},
+    {id:"tight",label:"Tight",file:"CF03-Tight.png"},{id:"open",label:"Slightly Open",file:"CF04-Slightly-Open.png"}
+  ]},
+  {name:"Makeup", key:"makeup", items:[
+    {id:"none",label:"No Makeup",file:"M01-No-Makeup.png"},{id:"light",label:"Everyday Light",file:"M02-Everyday-Light.png"},
+    {id:"bindi",label:"Traditional Bindi",file:"M03-Traditional-Bindi.png"},{id:"glam",label:"Soft Glam",file:"M04-Soft-Glam.png"},
+    {id:"bold",label:"Bold Lipstick",file:"M05-Bold-Lipstick.png"},{id:"kajal",label:"Kajal Simple",file:"M06-Kajal-Simple.png"}
+  ]},
+  {name:"Lips", key:"lips", items:[
+    {id:"thin",label:"Thin",file:"L01-Thin.png"},{id:"medium",label:"Medium",file:"L02-Medium.png"},
+    {id:"full",label:"Full",file:"L03-Full.png"},{id:"veryfull",label:"Very Full",file:"L04-Very-Full.png"},
+    {id:"nude",label:"Nude",file:"L05-Nude.png"},{id:"rose",label:"Rose",file:"L06-Rose.png"},
+    {id:"berry",label:"Berry",file:"L07-Berry.png"},{id:"red",label:"Red",file:"L08-Red.png"},{id:"none",label:"None",file:"L09-None.png"}
+  ]},
+  {name:"Hair", key:"hair", items:[
+    {id:"tied",label:"Tied Back",file:"H01-Tied-Back.png"},{id:"loose",label:"Loose",file:"H02-Loose.png"},
+    {id:"bun",label:"Bun",file:"H03-Bun.png"},{id:"half",label:"Half Up",file:"H04-Half-Up.png"}
+  ]},
+  {name:"Expression", key:"expression", items:[
+    {id:"neutral",label:"Neutral",file:"E01-Neutral.png"},{id:"smile",label:"Slight Smile",file:"E02-Slight-Smile.png"},
+    {id:"away",label:"Looking Away",file:"E03-Looking-Away.png"},{id:"tired",label:"Tired",file:"E04-Tired.png"}
+  ]},
+  {name:"Setting", key:"setting", items:[
+    {id:"kitchen",label:"Kitchen",file:"SET01-Kitchen.png"},{id:"living",label:"Living Room",file:"SET02-Living-Room.png"},
+    {id:"bedroom",label:"Bedroom",file:"SET03-Bedroom.png"},{id:"hallway",label:"Hallway",file:"SET04-Hallway.png"}
+  ]},
+  {name:"Pose", key:"pose", items:[
+    {id:"standing",label:"Standing",file:"P01-Standing.png"},{id:"sitting",label:"Sitting",file:"P02-Sitting.png"},
+    {id:"leaning",label:"Leaning",file:"P03-Leaning.png"},{id:"threequarter",label:"Three Quarter",file:"P04-Three-Quarter.png"}
+  ]},
+  {name:"Intensity", key:"intensity", items:[
+    {id:"everyday",label:"Everyday"},{id:"suggestive",label:"Suggestive"},{id:"intimate",label:"Intimate"},{id:"explicit",label:"Explicit"}
+  ]}
+];
+
+function init() {
+  const container = document.getElementById("screens");
+  steps.forEach((step, i) => {
+    const div = document.createElement("div");
+    div.className = "screen" + (i === 0 ? " active" : "");
+    div.id = "screen-" + i;
+    if (step.name === "Identity") {
+      div.innerHTML = `<div class="identity">
+        <label>Name</label><input id="name" placeholder="e.g. Nasreen">
+        <label>Age</label><input id="age" type="number" value="38">
+        <label>Diaspora type</label>
+        <div class="diaspora" id="diaspora">
+          <button onclick="selDiaspora(this)">Freshy</button>
+          <button onclick="selDiaspora(this)">Long-term settled</button>
+          <button onclick="selDiaspora(this)">Second generation</button>
+          <button onclick="selDiaspora(this)">Traditional</button>
+          <button onclick="selDiaspora(this)">Modern</button>
+          <button onclick="selDiaspora(this)">Bold</button>
+        </div>
+      </div>`;
+    } else if (step.items) {
+      div.innerHTML = `<div class="grid" id="grid-${i}"></div>`;
+    }
+    container.appendChild(div);
+    if (step.items && step.name !== "Identity") renderGrid(i);
+  });
+  updateNav();
+  renderSaved();
+  renderGallery();
+  if (localStorage.getItem("theme") === "light") document.body.classList.add("light");
+}
+
+function renderGrid(i) {
+  const step = steps[i];
+  const grid = document.getElementById("grid-" + i);
+  if (!grid) return;
+  grid.innerHTML = "";
+  step.items.forEach(item => {
+    const pin = document.createElement("div");
+    pin.className = "pin";
+    if (item.file) {
+      pin.innerHTML = `<img src="${item.file}" alt="${item.label}"><div class="check">✓</div><div class="label">${item.label}</div>`;
+    } else {
+      pin.innerHTML = `<div style="height:140px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;text-align:center;padding:8px">${item.label}</div><div class="check">✓</div>`;
+    }
+    pin.onclick = () => { document.querySelectorAll("#grid-"+i+" .pin").forEach(p=>p.classList.remove("selected")); pin.classList.add("selected"); selections[step.key] = item.id; };
+    grid.appendChild(pin);
+  });
+}
+
+function selDiaspora(btn) {
+  document.querySelectorAll("#diaspora button").forEach(b => b.classList.remove("selected"));
+  btn.classList.add("selected");
+  selections.diaspora = btn.textContent;
+}
+function nextStep() { if (current < steps.length - 1) { current++; showStep(); } }
+function prevStep() { if (current > 0) { current--; showStep(); } }
+function showStep() {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("screen-" + current).classList.add("active");
+  document.getElementById("outputScreen").classList.remove("active");
+  updateNav();
+}
+function updateNav() {
+  document.getElementById("stepLabel").textContent = steps[current].name;
+  document.getElementById("progressBar").style.width = ((current / (steps.length - 1)) * 100) + "%";
+  document.getElementById("backBtn").style.display = current > 0 ? "block" : "none";
+  document.getElementById("nextBtn").style.display = current < steps.length - 1 ? "block" : "none";
+  document.getElementById("generateBtn").style.display = current === steps.length - 1 ? "block" : "none";
+  document.getElementById("genNav").style.display = document.getElementById("tab-generator").classList.contains("active") ? "block" : "none";
+}
+function setDetail(level) {
+  detailLevel = level;
+  document.querySelectorAll(".detail-btns button").forEach(b => b.classList.remove("active"));
+  event.target.classList.add("active");
+  if (document.getElementById("outputScreen").classList.contains("active")) generate();
+}
+function generate() {
+  const name = document.getElementById("name").value || "Nasreen";
+  const age = document.getElementById("age").value || "38";
+  const d = selections.diaspora || "long-term settled";
+  const parts = [`${name}, ${age}-year-old British Bangladeshi / Sylheti woman, ${d} diaspora`];
+  Object.keys(selections).forEach(k => { if (k !== "diaspora" && selections[k]) parts.push(selections[k]); });
+  let prompt = parts.join(", ") + ". Ordinary phone snapshot, East London domestic lighting, natural skin texture.";
+  if (detailLevel === "medium") prompt += " Realistic proportions, soft ambient light, slight grain, candid moment.";
+  if (detailLevel === "detailed") prompt += " Highly detailed skin pores and fabric texture, natural body weight and gravity, soft window light mixed with warm indoor lighting, slight motion blur on edges, authentic phone camera noise, unposed domestic moment, shallow depth of field on face.";
+  const intensity = selections.intensity || "everyday";
+  if (intensity === "suggestive") prompt += " Slightly suggestive, modest clothing fitting closely, natural body shape visible.";
+  if (intensity === "intimate") prompt += " Intimate domestic moment, clothing slightly dishevelled, natural and unposed.";
+  if (intensity === "explicit") prompt += " Explicit, nude or partially nude, natural body, realistic lighting and skin.";
+  document.getElementById("output").textContent = prompt;
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("outputScreen").classList.add("active");
+  document.getElementById("stepLabel").textContent = "Prompt";
+}
+function genExtra(type) {
+  let extra = document.getElementById("output").textContent;
+  if (type === "facecard") extra += " Close-up face card, head and shoulders, neutral expression, soft lighting.";
+  if (type === "side") extra += " Side profile view, clear outline of face, neck and body.";
+  if (type === "rear") extra += " Rear view, showing back, hips and posture.";
+  if (type === "selfie") extra += " Selfie angle, arm extended, phone camera, casual domestic lighting.";
+  document.getElementById("output").textContent = extra;
+}
+function copyPrompt() { navigator.clipboard.writeText(document.getElementById("output").textContent); }
+
+function saveLook() {
+  const look = {
+    id: Date.now(),
+    selections: {...selections, name: document.getElementById("name").value, age: document.getElementById("age").value},
+    detail: detailLevel,
+    prompt: document.getElementById("output").textContent,
+    images: [],
+    videos: [],
+    thumbIndex: 0,
+    desi: true
+  };
+  saved.push(look);
+  localStorage.setItem("auntyLooks", JSON.stringify(saved));
+  renderSaved();
+  if (gapi.client.getToken()) createDriveFolder(look);
+  alert("Saved");
+}
+
+function switchTab(tab) {
+  document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".tab-bar button").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + tab).classList.add("active");
+  event.target.classList.add("active");
+  document.getElementById("genNav").style.display = tab === "generator" ? "block" : "none";
+  if (tab === "saved") renderSaved();
+  if (tab === "gallery") renderGallery();
+}
+
+function renderSaved() {
+  const grid = document.getElementById("savedMasonry");
+  grid.innerHTML = "";
+  const ageFilter = document.getElementById("filterAge").value;
+  const dFilter = document.getElementById("filterDiaspora").value;
+  const bodyFilter = document.getElementById("filterBody").value;
+  saved.filter(look => {
+    const s = look.selections || {};
+    const age = parseInt(s.age) || 38;
+    if (ageFilter && !((ageFilter==="30-35"&&age>=30&&age<=35)||(ageFilter==="36-40"&&age>=36&&age<=40)||(ageFilter==="41-45"&&age>=41&&age<=45)||(ageFilter==="46+"&&age>=46))) return false;
+    if (dFilter && s.diaspora !== dFilter) return false;
+    if (bodyFilter && s.body !== bodyFilter) return false;
+    return true;
+  }).forEach(look => {
+    const s = look.selections || {};
+    const thumb = (look.images && look.images[look.thumbIndex]) || "";
+    const item = document.createElement("div");
+    item.className = "item";
+    item.style.position = "relative";
+    item.innerHTML = thumb ? `<img src="${thumb}" style="width:100%;border-radius:8px">` : `<div style="height:120px;background:var(--card);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)">${s.name||"Look"}</div>`;
+    item.innerHTML += `<div style="font-size:12px;margin-top:4px;padding:0 4px">${s.name||""} ${s.age||""} ${s.diaspora||""}</div>`;
+    item.onclick = () => openCharPage(look);
+    grid.appendChild(item);
+  });
+}
+
+function openCharPage(look) {
+  const page = document.getElementById("charPage");
+  page.classList.add("active");
+  const s = look.selections || {};
+  document.getElementById("charTitle").textContent = `${s.name||"Look"} ${s.age||""} ${s.diaspora||""}`;
+  const content = document.getElementById("charContent");
+  content.innerHTML = `
+    <div class="output" style="font-size:13px">${look.prompt||""}</div>
+    <div style="margin:12px 0">
+      <button onclick="loadLookIntoGen(${look.id})">Load into generator</button>
+      <button style="background:#c00;margin-left:8px" onclick="deleteLook(${look.id})">Delete</button>
+    </div>
+    <div style="font-weight:500;margin:12px 0 6px">Media</div>
+    <div class="masonry" id="charMedia"></div>
+    <input type="file" accept="image/*,video/*" multiple style="margin-top:10px" onchange="addMediaToLook(this.files, ${look.id})">
+  `;
+  const media = document.getElementById("charMedia");
+  (look.images||[]).forEach((src, idx) => {
+    const wrap = document.createElement("div");
+    wrap.style.position = "relative";
+    wrap.innerHTML = `<img src="${src}" onclick="openLightboxFromChar(${look.id}, ${idx})"><button style="position:absolute;bottom:4px;left:4px;font-size:10px;padding:2px 6px" onclick="setThumb(${look.id}, ${idx})">${idx===look.thumbIndex?"✓ Thumb":"Set thumb"}</button>`;
+    media.appendChild(wrap);
+  });
+  (look.videos||[]).forEach(src => {
+    const v = document.createElement("video");
+    v.src = src; v.controls = true; v.style.width = "100%";
+    media.appendChild(v);
+  });
+}
+function closeCharPage() { document.getElementById("charPage").classList.remove("active"); }
+function loadLookIntoGen(id) {
+  const look = saved.find(l => l.id == id);
+  if (!look) return;
+  Object.assign(selections, look.selections);
+  document.getElementById("name").value = look.selections.name || "";
+  document.getElementById("age").value = look.selections.age || "38";
+  closeCharPage();
+  switchTab("generator");
+  current = steps.length - 1;
+  showStep();
+  document.getElementById("output").textContent = look.prompt;
+  document.getElementById("outputScreen").classList.add("active");
+}
+function deleteLook(id) {
+  if (!confirm("Delete this look?")) return;
+  saved = saved.filter(l => l.id != id);
+  localStorage.setItem("auntyLooks", JSON.stringify(saved));
+  closeCharPage();
+  renderSaved();
+  renderGallery();
+}
+function setThumb(id, idx) {
+  const look = saved.find(l => l.id == id);
+  if (look) { look.thumbIndex = idx; localStorage.setItem("auntyLooks", JSON.stringify(saved)); openCharPage(look); renderSaved(); }
+}
+function addMediaToLook(files, id) {
+  const look = saved.find(l => l.id == id);
+  if (!look) return;
+  Array.from(files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      if (file.type.startsWith("video")) {
+        if (!look.videos) look.videos = [];
+        look.videos.push(e.target.result);
+      } else {
+        if (!look.images) look.images = [];
+        look.images.push(e.target.result);
+      }
+      localStorage.setItem("auntyLooks", JSON.stringify(saved));
+      openCharPage(look);
+      renderGallery();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderGallery() {
+  const grid = document.getElementById("galleryMasonry");
+  grid.innerHTML = "";
+  const all = [];
+  saved.forEach(look => {
+    (look.images||[]).forEach(src => all.push({type:"image", src, desi:look.desi!==false, lookId:look.id}));
+    (look.videos||[]).forEach(src => all.push({type:"video", src, desi:look.desi!==false, lookId:look.id}));
+  });
+  galleryItems.forEach(item => all.push(item));
+  const filtered = all.filter(item => {
+    if (galleryFilter.desi !== "all" && (galleryFilter.desi === "desi" ? !item.desi : item.desi)) return false;
+    if (galleryFilter.type !== "all" && item.type !== galleryFilter.type) return false;
+    return true;
+  });
+  if (!filtered.length) { grid.innerHTML = "<p style='color:var(--muted)'>No items</p>"; return; }
+  lightboxItems = filtered;
+  filtered.forEach((item, idx) => {
+    const el = document.createElement("div");
+    el.style.position = "relative";
+    if (item.type === "video") {
+      el.innerHTML = `<video src="${item.src}" style="width:100%;border-radius:8px" muted></video><div class="play-badge">▶</div>`;
+    } else {
+      el.innerHTML = `<img src="${item.src}" style="width:100%;border-radius:8px">`;
+    }
+    el.onclick = () => openLightbox(idx);
+    grid.appendChild(el);
+  });
+}
+function setGalleryFilter(key, val, btn) {
+  galleryFilter[key] = val;
+  document.querySelectorAll("#galleryFilters .chip").forEach(c => c.classList.remove("active"));
+  btn.classList.add("active");
+  renderGallery();
+}
+function openLightbox(idx) {
+  lightboxIndex = idx;
+  const item = lightboxItems[idx];
+  const lb = document.getElementById("lightbox");
+  const img = document.getElementById("lbImg");
+  const vid = document.getElementById("lbVideo");
+  lb.style.display = "flex";
+  if (item.type === "video") {
+    img.style.display = "none";
+    vid.style.display = "block";
+    vid.src = item.src;
+    vid.play();
+  } else {
+    vid.style.display = "none";
+    img.style.display = "block";
+    img.src = item.src;
+  }
+}
+function openLightboxFromChar(lookId, idx) {
+  const look = saved.find(l => l.id == lookId);
+  if (!look) return;
+  lightboxItems = (look.images||[]).map(src => ({type:"image", src}));
+  openLightbox(idx);
+}
+function closeLightbox() {
+  document.getElementById("lightbox").style.display = "none";
+  document.getElementById("lbVideo").pause();
+}
+function handleFiles(files) {
+  Array.from(files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const item = { type: file.type.startsWith("video") ? "video" : "image", src: e.target.result, desi: true, id: Date.now() };
+      galleryItems.push(item);
+      localStorage.setItem("auntyGallery", JSON.stringify(galleryItems));
+      renderGallery();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+function handlePaste(e) {
+  const items = e.clipboardData.items;
+  for (let item of items) {
+    if (item.type.startsWith("image")) {
+      const file = item.getAsFile();
+      handleFiles([file]);
+      e.preventDefault();
+      return;
+    }
+  }
+  const text = e.clipboardData.getData("text");
+  if (text) { document.getElementById("pasteInput").value = text; handleLink(text); }
+}
+function handleLink(url) {
+  if (!url) return;
+  url = url.trim();
+  if (url.includes("reddit.com")) {
+    fetchReddit(url);
+  } else if (url.match(/\.(mp4|webm|mov)/i) || url.includes("youtu") || url.includes("v.redd.it")) {
+    galleryItems.push({ type: "video", src: url, desi: true, id: Date.now() });
+    localStorage.setItem("auntyGallery", JSON.stringify(galleryItems));
+    renderGallery();
+  } else {
+    alert("Link type not supported yet. Try a direct image/video or Reddit post.");
+  }
+  document.getElementById("pasteInput").value = "";
+}
+async function fetchReddit(url) {
+  try {
+    const jsonUrl = url.replace(/\/$/, "") + ".json";
+    const res = await fetch(jsonUrl);
+    const data = await res.json();
+    const post = data[0]?.data?.children[0]?.data;
+    if (!post) throw new Error("no post");
+    let added = 0;
+    if (post.url && post.url.match(/\.(jpg|jpeg|png|gif|webp)/i)) {
+      galleryItems.push({ type: "image", src: post.url, desi: true, id: Date.now() });
+      added++;
+    }
+    if (post.gallery_data) {
+      post.gallery_data.items.forEach(item => {
+        const media = post.media_metadata?.[item.media_id];
+        if (media?.s?.u) {
+          galleryItems.push({ type: "image", src: media.s.u.replace(/&/g, "&"), desi: true, id: Date.now() + Math.random() });
+          added++;
+        }
+      });
+    }
+    if (post.is_video && post.media?.reddit_video?.fallback_url) {
+      galleryItems.push({ type: "video", src: post.media.reddit_video.fallback_url, desi: true, id: Date.now() });
+      added++;
+    }
+    if (added) {
+      localStorage.setItem("auntyGallery", JSON.stringify(galleryItems));
+      renderGallery();
+    } else alert("No images or videos found in that Reddit post.");
+  } catch (err) {
+    alert("Could not fetch Reddit post. Try downloading the image manually.");
+  }
+}
+
+function toggleTheme() {
+  document.body.classList.toggle("light");
+  localStorage.setItem("theme", document.body.classList.contains("light") ? "light" : "dark");
+}
+
+// Drive
+function gapiLoaded() { gapi.load("client", initializeGapiClient); }
+function initializeGapiClient() {
+  gapi.client.init({ discoveryDocs: ["https://www.googleapis.com/discovery/v1/apis/drive/v3/rest"] }).then(() => { gapiInited = true; });
+}
+function gisLoaded() {
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: "https://www.googleapis.com/auth/drive.file",
+    callback: ""
+  });
+  gisInited = true;
+}
+function connectDrive() {
+  tokenClient.callback = async (resp) => {
+    if (resp.error) { document.getElementById("driveStatus").textContent = "Connection failed"; return; }
+    document.getElementById("driveStatus").textContent = "Connected";
+    await loadFromDrive();
+  };
+  tokenClient.requestAccessToken({ prompt: gapi.client.getToken() ? "" : "consent" });
+}
+async function createDriveFolder(look) {
+  const s = look.selections || {};
+  const name = `${s.name || "Look"} ${s.age || ""} ${s.diaspora || ""}`.trim();
+  const folderMeta = { name, mimeType: "application/vnd.google-apps.folder" };
+  const folder = await gapi.client.drive.files.create({ resource: folderMeta, fields: "id" });
+  const folderId = folder.result.id;
+  const meta = { name: "metadata.json", parents: [folderId] };
+  const metaBlob = new Blob([JSON.stringify(look)], { type: "application/json" });
+  const form = new FormData();
+  form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+  form.append("file", metaBlob);
+  await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + gapi.client.getToken().access_token },
+    body: form
+  });
+  document.getElementById("driveStatus").textContent = "Saved folder: " + name;
+}
+async function loadFromDrive() {
+  const res = await gapi.client.drive.files.list({
+    q: "mimeType='application/vnd.google-apps.folder' and trashed=false",
+    fields: "files(id, name)"
+  });
+  document.getElementById("driveStatus").textContent = "Connected — " + (res.result.files?.length || 0) + " folders found";
+  // Full folder load of images would require additional per-file downloads; local storage remains primary for speed
+}
+
+init();
+</script>
+<script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+<script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+</body>
+</html>
