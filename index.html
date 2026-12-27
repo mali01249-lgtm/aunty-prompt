@@ -375,10 +375,11 @@ function setDetail(level) {
 }
 
 function getLabel(key, id) {
+  if (!id) return "";
   const step = steps.find(s => s.key === key);
-  if (!step || !step.items) return id || "";
+  if (!step || !step.items) return id;
   const item = step.items.find(i => i.id === id);
-  return item ? item.label.toLowerCase() : (id || "");
+  return item ? item.label.toLowerCase() : id;
 }
 
 function buildPrompt(level) {
@@ -397,18 +398,33 @@ function buildPrompt(level) {
   const expression = getLabel("expression", selections.expression);
   const setting = getLabel("setting", selections.setting);
   const pose = getLabel("pose", selections.pose);
-  const intensity = getLabel("intensity", selections.intensity) || "everyday";
+  const intensity = getLabel("intensity", selections.intensity);
 
-  const scarfText = (scarf && scarf !== "no covering") ? " with " + scarf : "";
-  const clothingText = clothing ? (fit ? fit + " " : "") + clothing + scarfText : "";
+  const parts = [];
+  parts.push(`${name}, ${age} year old British Bangladeshi Sylheti woman, ${diaspora}.`);
+  if (face) parts.push(`${face} face.`);
+  if (body) parts.push(`${body} body${breast ? " with " + breast + " breasts" : ""}.`);
+  if (clothing) {
+    let c = (fit ? fit + " " : "") + clothing;
+    if (scarf && scarf !== "no covering") c += " with " + scarf;
+    parts.push("Wearing " + c + ".");
+  }
+  if (makeup) parts.push(`${makeup} makeup.`);
+  if (lips) parts.push(`${lips} lips.`);
+  if (hair) parts.push(`${hair} hair.`);
+  if (expression) parts.push(`${expression} expression.`);
+  if (pose) parts.push(`${pose} pose.`);
+  if (setting) parts.push(`In a ${setting}.`);
+  if (intensity) parts.push(`Style: ${intensity}.`);
+  parts.push("Ordinary phone snapshot, realistic, East London domestic.");
 
   if (level === "short") {
-    return `${name}, ${age} year old British Bangladeshi Sylheti woman, ${diaspora}. ${face} face, ${body} body. Wearing ${clothingText || "modest clothing"}. ${setting || "domestic setting"}. Ordinary phone snapshot.`;
+    return parts.slice(0, 4).join(" ") + " Ordinary phone snapshot.";
   }
   if (level === "medium") {
-    return `${name}, a ${age}-year-old ${diaspora} British Bangladeshi Sylheti woman. ${face} face shape, ${body} body with ${breast} breasts. Wearing ${clothingText || "modest clothing"}. ${makeup} makeup, ${lips} lips, ${hair} hair, ${expression} expression. ${pose} pose in a ${setting || "room"}. Realistic ordinary phone photo, East London domestic.`;
+    return parts.join(" ");
   }
-  return `Photorealistic portrait of ${name}, a ${age}-year-old ${diaspora} British Bangladeshi Sylheti woman. She has a ${face} face, ${body} figure with ${breast} breasts. She is wearing ${clothingText || "modest clothing"}. Makeup: ${makeup}. Lips: ${lips}. Hair: ${hair}. Expression: ${expression}. She is in a ${pose} pose in a ${setting || "room"} in East London. Soft natural indoor lighting, ordinary phone snapshot, realistic skin texture, no studio look. Style: ${intensity}.`;
+  return "Photorealistic portrait of " + parts.join(" ") + " Soft natural indoor lighting, realistic skin texture, no studio look.";
 }
 
 function generate() {
