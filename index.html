@@ -369,7 +369,7 @@ function saveLook() {
   saved.push(look);
   localStorage.setItem("auntyLooks", JSON.stringify(saved));
   renderSaved();
-  if (gapi.client.getToken()) createDriveFolder(look);
+  if (gapi.client.getToken()) { createDriveFolder(look); saveAllToDrive(); }
   alert("Saved");
 }
 
@@ -484,6 +484,7 @@ function addMediaToLook(files, id) {
       localStorage.setItem("auntyLooks", JSON.stringify(saved));
       openCharPage(look);
       renderGallery();
+      if (gapi.client.getToken()) saveAllToDrive();
       if (gapi.client.getToken() && look.driveFolderId) {
         const blob = await (await fetch(e.target.result)).blob();
         const idx = (look.images||[]).length - 1;
@@ -669,6 +670,29 @@ async function uploadFileToFolder(folderId, filename, blob, mime) {
   });
   return res.ok;
 }
+
+async function saveAllToDrive() {
+  if (!gapi.client.getToken()) return;
+  const content = JSON.stringify(saved);
+  const blob = new Blob([content], {type: "application/json"});
+  // Delete old if exists
+  const list = await gapi.client.drive.files.list({q: "name='aunty-backup.json' and trashed=false", fields: "files(id)"});
+  const old = list.result.files || [];
+  for (const f of old) {
+    await gapi.client.drive.files.delete({fileId: f.id});
+  }
+  const meta = {name: "aunty-backup.json", mimeType: "application/json"};
+  const form = new FormData();
+  form.append("metadata", new Blob([JSON.stringify(meta)], {type: "application/json"}));
+  form.append("file", blob);
+  await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+    method: "POST",
+    headers: {Authorization: "Bearer " + gapi.client.getToken().access_token},
+    body: form
+  });
+  document.getElementById("driveStatus").textContent = "Backed up " + saved.length + " looks";
+}
+
 async function createDriveFolder(look) {
   if (!gapi.client.getToken()) return;
   const s = look.selections || {};
@@ -726,6 +750,21 @@ async function loadFromDrive() {
       localStorage.setItem("auntyLooks", JSON.stringify(saved));
       renderSaved();
       renderGallery();
+    }
+    // Prefer full backup if present
+    const backupList = await gapi.client.drive.files.list({q: "name='aunty-backup.json' and trashed=false", fields: "files(id)"});
+    if (backupList.result.files && backupList.result.files.length) {
+      const bRes = await gapi.client.drive.files.get({fileId: backupList.result.files[0].id, alt: "media"});
+      const data = typeof bRes.body === "string" ? JSON.parse(bRes.body) : bRes.result;
+      if (Array.isArray(data) && data.length) {
+        saved = data;
+        localStorage.setItem("auntyLooks", JSON.stringify(saved));
+        renderSaved();
+        renderGallery();
+        document.getElementById("driveStatus").textContent = "Restored " + saved.length + " looks";
+        localStorage.setItem("driveConnected", "1");
+        return;
+      }
     }
     document.getElementById("driveStatus").textContent = "Synced — " + restored.length + " looks";
     localStorage.setItem("driveConnected", "1");
