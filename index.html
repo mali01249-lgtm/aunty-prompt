@@ -525,6 +525,7 @@ function setThumbnail(lookId, src) {
   saveData();
   renderCharImages(look);
   renderSaved();
+  renderGallery();
 }
 
 async function uploadToLook(files) {
@@ -546,6 +547,7 @@ async function uploadToLook(files) {
       await saveData();
       renderCharImages(look);
       renderSaved();
+      renderGallery();
     } catch (e) {
       setStatus("Upload failed");
     }
@@ -571,12 +573,27 @@ function deleteLook(id) {
   saveData();
   closeCharPage();
   renderSaved();
+  renderGallery();
 }
 
 function renderGallery() {
   const el = document.getElementById("galleryMasonry");
   el.innerHTML = "";
-  galleryItems.filter(item => {
+  const all = [];
+  galleryItems.forEach(item => all.push(item));
+  saved.forEach(look => {
+    (look.images || []).forEach(src => {
+      all.push({
+        id: "look-" + look.id + "-" + src,
+        src,
+        type: src.includes(".mp4") || src.includes("video") ? "video" : "image",
+        desi: true,
+        name: look.name,
+        fromLook: look.name
+      });
+    });
+  });
+  all.filter(item => {
     if (galleryFilter.desi === "desi" && !item.desi) return false;
     if (galleryFilter.desi === "nondes" && item.desi) return false;
     if (galleryFilter.type === "image" && item.type !== "image") return false;
@@ -590,6 +607,9 @@ function renderGallery() {
       div.innerHTML = `<video src="${item.src}" style="width:100%;border-radius:8px"></video><div class="play-badge">▶</div>`;
     } else {
       div.innerHTML = `<img src="${item.src}" style="width:100%;border-radius:8px">`;
+    }
+    if (item.fromLook) {
+      div.innerHTML += `<div style="position:absolute;bottom:6px;left:6px;background:rgba(0,0,0,0.6);color:#fff;font-size:11px;padding:2px 6px;border-radius:4px">${item.fromLook}</div>`;
     }
     div.onclick = () => openLightbox(item);
     el.appendChild(div);
