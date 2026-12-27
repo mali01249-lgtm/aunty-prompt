@@ -374,31 +374,41 @@ function setDetail(level) {
   generate();
 }
 
+function getLabel(key, id) {
+  const step = steps.find(s => s.key === key);
+  if (!step || !step.items) return id || "";
+  const item = step.items.find(i => i.id === id);
+  return item ? item.label.toLowerCase() : (id || "");
+}
+
 function buildPrompt(level) {
   const name = document.getElementById("name")?.value || "Aunty";
   const age = document.getElementById("age")?.value || "38";
   const diaspora = selections.diaspora || "Second generation";
-  const face = selections.face || "";
-  const body = selections.body || "";
-  const breast = selections.breast || "";
-  const clothing = selections.clothing || "";
-  const scarf = selections.scarf || "";
-  const fit = selections.fit || "";
-  const makeup = selections.makeup || "";
-  const lips = selections.lips || "";
-  const hair = selections.hair || "";
-  const expression = selections.expression || "";
-  const setting = selections.setting || "";
-  const pose = selections.pose || "";
-  const intensity = selections.intensity || "everyday";
+  const face = getLabel("face", selections.face);
+  const body = getLabel("body", selections.body);
+  const breast = getLabel("breast", selections.breast);
+  const clothing = getLabel("clothing", selections.clothing);
+  const scarf = getLabel("scarf", selections.scarf);
+  const fit = getLabel("fit", selections.fit);
+  const makeup = getLabel("makeup", selections.makeup);
+  const lips = getLabel("lips", selections.lips);
+  const hair = getLabel("hair", selections.hair);
+  const expression = getLabel("expression", selections.expression);
+  const setting = getLabel("setting", selections.setting);
+  const pose = getLabel("pose", selections.pose);
+  const intensity = getLabel("intensity", selections.intensity) || "everyday";
+
+  const scarfText = (scarf && scarf !== "no covering") ? " with " + scarf : "";
+  const clothingText = clothing ? (fit ? fit + " " : "") + clothing + scarfText : "";
 
   if (level === "short") {
-    return `${name}, ${age} year old British Bangladeshi Sylheti woman, ${diaspora}. ${face} face, ${body} body. Wearing ${clothing}. ${setting}. Ordinary phone snapshot.`;
+    return `${name}, ${age} year old British Bangladeshi Sylheti woman, ${diaspora}. ${face} face, ${body} body. Wearing ${clothingText || "modest clothing"}. ${setting || "domestic setting"}. Ordinary phone snapshot.`;
   }
   if (level === "medium") {
-    return `${name}, a ${age}-year-old ${diaspora} British Bangladeshi Sylheti woman. ${face} face shape, ${body} body with ${breast} breasts. Wearing a ${fit} ${clothing}${scarf ? " with " + scarf : ""}. ${makeup} makeup, ${lips} lips, ${hair} hair, ${expression} expression. ${pose} in a ${setting}. Realistic ordinary phone photo, East London domestic.`;
+    return `${name}, a ${age}-year-old ${diaspora} British Bangladeshi Sylheti woman. ${face} face shape, ${body} body with ${breast} breasts. Wearing ${clothingText || "modest clothing"}. ${makeup} makeup, ${lips} lips, ${hair} hair, ${expression} expression. ${pose} pose in a ${setting || "room"}. Realistic ordinary phone photo, East London domestic.`;
   }
-  return `Photorealistic portrait of ${name}, a ${age}-year-old ${diaspora} British Bangladeshi Sylheti woman. She has a ${face} face, ${body} figure with ${breast} breasts, ${fit} ${clothing}${scarf ? " and " + scarf : ""}. Makeup: ${makeup}. Lips: ${lips}. Hair: ${hair}. Expression: ${expression}. She is ${pose} in a ${setting} in East London. Soft natural indoor lighting, ordinary phone snapshot, realistic skin texture, no studio look. Intensity: ${intensity}.`;
+  return `Photorealistic portrait of ${name}, a ${age}-year-old ${diaspora} British Bangladeshi Sylheti woman. She has a ${face} face, ${body} figure with ${breast} breasts. She is wearing ${clothingText || "modest clothing"}. Makeup: ${makeup}. Lips: ${lips}. Hair: ${hair}. Expression: ${expression}. She is in a ${pose} pose in a ${setting || "room"} in East London. Soft natural indoor lighting, ordinary phone snapshot, realistic skin texture, no studio look. Style: ${intensity}.`;
 }
 
 function generate() {
