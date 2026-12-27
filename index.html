@@ -758,16 +758,26 @@ async function loadFromDrive() {
       const data = typeof bRes.body === "string" ? JSON.parse(bRes.body) : bRes.result;
       if (Array.isArray(data) && data.length) {
         saved = data.map(l => {
-          if (!l.images) l.images = [];
-          // keep any data urls
+          const imgs = (l.images || []).filter(src => src && src.startsWith("data:"));
+          // unique by first 100 chars + length to avoid exact dupes
+          const seen = new Set();
+          l.images = imgs.filter(src => {
+            const key = src.length + "-" + src.slice(0, 80);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
           return l;
         });
         localStorage.setItem("auntyLooks", JSON.stringify(saved));
-        // also push images into galleryItems if missing
         galleryItems = [];
+        const gSeen = new Set();
         saved.forEach(l => {
           (l.images||[]).forEach(src => {
-            if (src && src.startsWith("data:")) galleryItems.push({type:"image", src, desi: l.desi!==false, id: Date.now()+Math.random()});
+            const key = src.length + "-" + src.slice(0, 80);
+            if (gSeen.has(key)) return;
+            gSeen.add(key);
+            galleryItems.push({type:"image", src, desi: l.desi!==false, id: Date.now()+Math.random()});
           });
         });
         localStorage.setItem("auntyGallery", JSON.stringify(galleryItems));
