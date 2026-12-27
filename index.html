@@ -72,6 +72,9 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
 .char-header button { flex: none; padding: 8px 14px; }
 .play-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: white; border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
 .status { font-size: 12px; color: var(--muted); text-align: center; margin: 4px 0; }
+.thumb-pick { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; cursor: pointer; border: 2px solid transparent; }
+.thumb-pick.selected { border-color: var(--accent); }
+.char-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -179,6 +182,7 @@ let galleryItems = [];
 let current = 0, detailLevel = "short", selections = {};
 let galleryFilter = { desi: "all", type: "all" };
 let lastDesi = true;
+let currentLookId = null;
 
 const steps = [
   {name:"Identity", key:null},
@@ -369,25 +373,36 @@ function setDetail(level) {
   generate();
 }
 
-function generate() {
+function buildPrompt(level) {
   const name = document.getElementById("name")?.value || "Aunty";
   const age = document.getElementById("age")?.value || "38";
   const diaspora = selections.diaspora || "Second generation";
-  let prompt = `${name}, ${age} year old British Bangladeshi Sylheti woman, ${diaspora}. `;
-  if (selections.face) prompt += `Face: ${selections.face}. `;
-  if (selections.body) prompt += `Body: ${selections.body}. `;
-  if (selections.breast) prompt += `Breasts: ${selections.breast}. `;
-  if (selections.clothing) prompt += `Wearing ${selections.clothing}. `;
-  if (selections.scarf) prompt += `Head covering: ${selections.scarf}. `;
-  if (selections.fit) prompt += `Fit: ${selections.fit}. `;
-  if (selections.makeup) prompt += `Makeup: ${selections.makeup}. `;
-  if (selections.lips) prompt += `Lips: ${selections.lips}. `;
-  if (selections.hair) prompt += `Hair: ${selections.hair}. `;
-  if (selections.expression) prompt += `Expression: ${selections.expression}. `;
-  if (selections.setting) prompt += `Setting: ${selections.setting}. `;
-  if (selections.pose) prompt += `Pose: ${selections.pose}. `;
-  if (selections.intensity) prompt += `Style: ${selections.intensity}. `;
-  prompt += "Ordinary phone snapshot, realistic, East London domestic.";
+  const face = selections.face || "";
+  const body = selections.body || "";
+  const breast = selections.breast || "";
+  const clothing = selections.clothing || "";
+  const scarf = selections.scarf || "";
+  const fit = selections.fit || "";
+  const makeup = selections.makeup || "";
+  const lips = selections.lips || "";
+  const hair = selections.hair || "";
+  const expression = selections.expression || "";
+  const setting = selections.setting || "";
+  const pose = selections.pose || "";
+  const intensity = selections.intensity || "everyday";
+
+  if (level === "short") {
+    return `${name}, ${age} year old British Bangladeshi Sylheti woman, ${diaspora}. ${face} face, ${body} body. Wearing ${clothing}. ${setting}. Ordinary phone snapshot.`;
+  }
+  if (level === "medium") {
+    return `${name}, a ${age}-year-old ${diaspora} British Bangladeshi Sylheti woman. ${face} face shape, ${body} body with ${breast} breasts. Wearing a ${fit} ${clothing}${scarf ? " with " + scarf : ""}. ${makeup} makeup, ${lips} lips, ${hair} hair, ${expression} expression. ${pose} in a ${setting}. Realistic ordinary phone photo, East London domestic.`;
+  }
+  // detailed
+  return `Photorealistic portrait of ${name}, a ${age}-year-old ${diaspora} British Bangladeshi Sylheti woman. She has a ${face} face, ${body} figure with ${breast} breasts, ${fit} ${clothing}${scarf ? " and " + scarf : ""}. Makeup: ${makeup}. Lips: ${lips}. Hair: ${hair}. Expression: ${expression}. She is ${pose} in a ${setting} in East London. Soft natural indoor lighting, ordinary phone snapshot, realistic skin texture, no studio look. Intensity: ${intensity}.`;
+}
+
+function generate() {
+  const prompt = buildPrompt(detailLevel);
   document.getElementById("output").textContent = prompt;
   document.getElementById("outputScreen").classList.add("active");
   document.querySelectorAll("#screens .screen").forEach(s => s.classList.remove("active"));
@@ -450,12 +465,65 @@ function renderSaved() {
 }
 
 function openChar(look) {
+  currentLookId = look.id;
   document.getElementById("charTitle").textContent = look.name + " " + look.age + " " + (look.diaspora || "");
   const content = document.getElementById("charContent");
   content.innerHTML = `<div class="output">${look.prompt || ""}</div>
     <button onclick="loadLook(${look.id})" style="margin-top:8px;width:100%">Load into generator</button>
-    <button onclick="deleteLook(${look.id})" style="margin-top:8px;width:100%;background:var(--border);color:var(--text)">Delete</button>`;
+    <button onclick="deleteLook(${look.id})" style="margin-top:8px;width:100%;background:var(--border);color:var(--text)">Delete</button>
+    <div style="margin-top:16px;font-weight:600">Uploads for this look</div>
+    <input type="file" id="charUpload" accept="image/*,video/*" multiple style="display:none" onchange="uploadToLook(this.files)">
+    <button onclick="document.getElementById('charUpload').click()" style="margin-top:8px;width:100%;background:var(--border);color:var(--text)">Upload images</button>
+    <div class="char-images" id="charImages"></div>`;
+  renderCharImages(look);
   document.getElementById("charPage").classList.add("active");
+}
+
+function renderCharImages(look) {
+  const container = document.getElementById("charImages");
+  if (!container) return;
+  container.innerHTML = "";
+  (look.images || []).forEach(src => {
+    const img = document.createElement("img");
+    img.src = src;
+    img.className = "thumb-pick" + (look.thumbnail === src ? " selected" : "");
+    img.onclick = () => setThumbnail(look.id, src);
+    container.appendChild(img);
+  });
+}
+
+function setThumbnail(lookId, src) {
+  const look = saved.find(l => l.id === lookId);
+  if (!look) return;
+  look.thumbnail = src;
+  saveData();
+  renderCharImages(look);
+  renderSaved();
+}
+
+async function uploadToLook(files) {
+  const look = saved.find(l => l.id === currentLookId);
+  if (!look) return;
+  for (const f of Array.from(files)) {
+    const key = "looks/" + look.id + "/" + Date.now() + "-" + f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    setStatus("Uploading...");
+    try {
+      await fetch(WORKER + "/upload/" + key, {
+        method: "PUT",
+        headers: { "Content-Type": f.type },
+        body: f
+      });
+      const publicUrl = R2_PUBLIC + "/" + key;
+      if (!look.images) look.images = [];
+      look.images.push(publicUrl);
+      if (!look.thumbnail) look.thumbnail = publicUrl;
+      await saveData();
+      renderCharImages(look);
+      renderSaved();
+    } catch (e) {
+      setStatus("Upload failed");
+    }
+  }
 }
 
 function closeCharPage() { document.getElementById("charPage").classList.remove("active"); }
@@ -599,10 +667,10 @@ function toggleTheme() {
 function genExtra(type) {
   const base = document.getElementById("output").textContent;
   const extras = {
-    facecard: "Close-up face card portrait, soft lighting.",
-    side: "Side profile view.",
-    rear: "Rear view, showing back and hips.",
-    selfie: "Casual phone selfie, arm extended."
+    facecard: "Close-up face card portrait, head and shoulders only, soft natural lighting, looking at camera.",
+    side: "Side profile view, clear silhouette of face and body, natural lighting.",
+    rear: "Rear three-quarter view, showing back, hips and hair, standing pose.",
+    selfie: "Casual phone selfie, arm extended, slight angle, everyday lighting, looking at lens."
   };
   document.getElementById("output").textContent = base + " " + (extras[type] || "");
 }
