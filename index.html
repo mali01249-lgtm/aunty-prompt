@@ -75,6 +75,10 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
 .thumb-pick { width: 100%; border-radius: 8px; cursor: pointer; border: 2px solid transparent; display: block; margin-bottom: 6px; break-inside: avoid; }
 .thumb-pick.selected { border-color: var(--accent); outline: 2px solid var(--accent); }
 .char-images { column-count: 2; column-gap: 6px; margin-top: 8px; }
+.text-pin { background: var(--card); border-radius: 12px; padding: 14px 12px; cursor: pointer; border: 1px solid var(--border); }
+.text-pin.selected { outline: 3px solid var(--accent); outline-offset: -1px; }
+.text-pin .main { font-weight: 600; font-size: 14px; }
+.text-pin .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -241,6 +245,29 @@ const steps = [
     {id:"standing",label:"Standing",file:"P01-Standing.png"},{id:"sitting",label:"Sitting",file:"P02-Sitting.png"},
     {id:"leaning",label:"Leaning",file:"P03-Leaning.png"},{id:"threequarter",label:"Three Quarter",file:"P04-Three-Quarter.png"}
   ]},
+  {name:"Camera Type", key:"camera", items:[
+    {id:"iphone",label:"Current iPhone",desc:"Clean details, balanced exposure, modern HDR."},
+    {id:"iphone2010",label:"Late 2010s iPhone",desc:"Softer details, less aggressive HDR, low-light noise."},
+    {id:"android",label:"Current Android",desc:"Sharp details, computational photography, processed colours."},
+    {id:"android2010",label:"Late 2010s Android",desc:"More visible noise, limited dynamic range."},
+    {id:"dslr",label:"DSLR",desc:"Natural depth of field, detailed textures."},
+    {id:"compact",label:"Compact digital",desc:"Softer details, older processing, visible grain."}
+  ]},
+  {name:"Intended Image", key:"intended", items:[
+    {id:"everyday",label:"Everyday snapshot",desc:"Casual, ordinary and unposed."},
+    {id:"candid",label:"Candid photograph",desc:"Spontaneous expression and natural body language."},
+    {id:"personal",label:"Personal portrait",desc:"Relaxed, intentionally posed."},
+    {id:"family",label:"Family album photo",desc:"Traditional, warm and presentable."},
+    {id:"social",label:"Social media photo",desc:"Confident and carefully posed."},
+    {id:"whatsapp",label:"WhatsApp photo",desc:"Informal, quickly taken and unedited."},
+    {id:"husband",label:"Photo for husband",desc:"Affectionate, intimate and relaxed."},
+    {id:"friend",label:"Photo for best friend",desc:"Comfortable, playful and uninhibited."},
+    {id:"sultry",label:"Sultry photo",desc:"Alluring gaze and sensual posing."},
+    {id:"flirty",label:"Flirty private photo",desc:"Teasing expression and playful body language."},
+    {id:"romantic",label:"Romantic private photo",desc:"Soft expression and intimate atmosphere."},
+    {id:"keepsake",label:"Personal keepsake",desc:"Natural, personal and understated."},
+    {id:"profile",label:"Profile picture",desc:"Flattering, composed and approachable."}
+  ]},
   {name:"Intensity", key:"intensity", items:[
     {id:"everyday",label:"Everyday"},{id:"suggestive",label:"Suggestive"},{id:"intimate",label:"Intimate"},{id:"explicit",label:"Explicit"}
   ]}
@@ -328,13 +355,17 @@ function renderGrid(i) {
   grid.innerHTML = "";
   step.items.forEach(item => {
     const pin = document.createElement("div");
-    pin.className = "pin";
     pin.onclick = () => selectItem(i, item.id, pin);
     if (item.file) {
+      pin.className = "pin";
       const folder = step.folder || "";
       const src = R2_PUBLIC + "/" + R2_PREFIX + "/" + folder + "/" + item.file;
       pin.innerHTML = `<img src="${src}" alt="${item.label}"><div class="label">${item.label}</div><div class="check">✓</div>`;
+    } else if (item.desc) {
+      pin.className = "text-pin";
+      pin.innerHTML = `<div class="main">${item.label}</div><div class="sub">${item.desc}</div>`;
     } else {
+      pin.className = "pin";
       pin.innerHTML = `<div class="label" style="padding:20px 8px;text-align:center">${item.label}</div><div class="check">✓</div>`;
     }
     grid.appendChild(pin);
@@ -344,7 +375,7 @@ function renderGrid(i) {
 function selectItem(stepIdx, id, el) {
   const step = steps[stepIdx];
   selections[step.key] = id;
-  document.querySelectorAll("#grid-" + stepIdx + " .pin").forEach(p => p.classList.remove("selected"));
+  document.querySelectorAll("#grid-" + stepIdx + " .pin, #grid-" + stepIdx + " .text-pin").forEach(p => p.classList.remove("selected"));
   el.classList.add("selected");
 }
 
@@ -398,33 +429,86 @@ function buildPrompt(level) {
   const expression = getLabel("expression", selections.expression);
   const setting = getLabel("setting", selections.setting);
   const pose = getLabel("pose", selections.pose);
+  const camera = getLabel("camera", selections.camera);
+  const intended = getLabel("intended", selections.intended);
   const intensity = getLabel("intensity", selections.intensity);
 
-  const parts = [];
-  parts.push(`${name}, ${age} year old British Bangladeshi Sylheti woman, ${diaspora}.`);
-  if (face) parts.push(`${face} face.`);
-  if (body) parts.push(`${body} body${breast ? " with " + breast + " breasts" : ""}.`);
+  if (level === "short") {
+    let p = `${name}, a ${age}-year-old British Bangladeshi Sylheti woman`;
+    if (face) p += ` with a ${face} face`;
+    if (body) p += ` and ${body} figure`;
+    p += ".";
+    if (clothing) {
+      let c = (fit ? fit + " " : "") + clothing;
+      if (scarf && scarf !== "no covering") c += " with " + scarf;
+      p += ` Wearing ${c}.`;
+    }
+    if (pose || setting) p += ` ${pose ? pose.charAt(0).toUpperCase() + pose.slice(1) : "Standing"} in a ${setting || "domestic setting"}.`;
+    if (camera || intended) p += ` ${camera || "Phone snapshot"}, ${intended || "everyday snapshot"}, soft natural indoor light.`;
+    return p;
+  }
+
+  if (level === "medium") {
+    let p1 = `${name}, a ${age}-year-old British Bangladeshi Sylheti woman`;
+    if (face) p1 += ` with a ${face} face`;
+    if (body) p1 += ` and ${body} figure`;
+    if (breast) p1 += ` with ${breast} breasts`;
+    p1 += ".";
+    if (clothing) {
+      let c = (fit ? fit + " " : "") + clothing;
+      if (scarf && scarf !== "no covering") c += " with " + scarf;
+      p1 += ` She wears ${c}`;
+      if (makeup || lips || hair) {
+        const bits = [];
+        if (makeup) bits.push(makeup + " makeup");
+        if (lips) bits.push(lips + " lips");
+        if (hair) bits.push(hair + " hair");
+        p1 += " with " + bits.join(", ");
+      }
+      p1 += ".";
+    }
+    let p2 = "";
+    if (expression || pose) p2 += `She is ${pose || "standing"}${expression ? ", " + expression : ""}`;
+    if (setting) p2 += ` in a ${setting} in East London.`;
+    else p2 += ".";
+    const photo = [];
+    if (camera) photo.push(camera);
+    if (intended) photo.push(intended);
+    photo.push("soft natural indoor lighting");
+    photo.push("realistic skin texture");
+    p2 += " " + photo.join(", ") + ".";
+    return p1 + "\n\n" + p2;
+  }
+
+  let p1 = `${name} is a ${age}-year-old British Bangladeshi Sylheti woman`;
+  if (face) p1 += ` with a ${face} face`;
+  if (body) p1 += ` and a ${body} figure`;
+  if (breast) p1 += ` with ${breast} breasts`;
+  p1 += ".";
+  let p2 = "";
   if (clothing) {
     let c = (fit ? fit + " " : "") + clothing;
     if (scarf && scarf !== "no covering") c += " with " + scarf;
-    parts.push("Wearing " + c + ".");
+    else if (scarf === "no covering") c += " with no head covering";
+    p2 += `She wears ${c}.`;
   }
-  if (makeup) parts.push(`${makeup} makeup.`);
-  if (lips) parts.push(`${lips} lips.`);
-  if (hair) parts.push(`${hair} hair.`);
-  if (expression) parts.push(`${expression} expression.`);
-  if (pose) parts.push(`${pose} pose.`);
-  if (setting) parts.push(`In a ${setting}.`);
-  if (intensity) parts.push(`Style: ${intensity}.`);
-  parts.push("Ordinary phone snapshot, realistic, East London domestic.");
-
-  if (level === "short") {
-    return parts.slice(0, 4).join(" ") + " Ordinary phone snapshot.";
-  }
-  if (level === "medium") {
-    return parts.join(" ");
-  }
-  return "Photorealistic portrait of " + parts.join(" ") + " Soft natural indoor lighting, realistic skin texture, no studio look.";
+  const styleBits = [];
+  if (makeup) styleBits.push(makeup + " makeup");
+  if (lips) styleBits.push(lips + " lips");
+  if (hair) styleBits.push(hair + " hair");
+  if (styleBits.length) p2 += " " + styleBits.map((s,i) => i === 0 ? "Her " + s : s).join(", ") + ".";
+  let p3 = "";
+  if (expression || pose) p3 += `She is ${pose || "standing"}${expression ? " and " + expression : ""}`;
+  if (setting) p3 += ` in a ${setting}.`;
+  else p3 += ".";
+  const photo = [];
+  if (camera) photo.push(camera);
+  if (intended) photo.push(intended);
+  photo.push("soft natural indoor lighting");
+  photo.push("realistic skin texture, no studio look");
+  if (intensity) photo.push(intensity + " mood");
+  p3 += " " + photo.join(", ") + ".";
+  return p1 + "\n\n" + p2 + "\n\n" + p3;
 }
 
 function generate() {
