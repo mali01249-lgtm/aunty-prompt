@@ -71,6 +71,7 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
 .char-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .char-header button { flex: none; padding: 8px 14px; }
 .play-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: white; border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.status { font-size: 12px; color: var(--muted); text-align: center; margin: 4px 0; }
 </style>
 </head>
 <body>
@@ -78,6 +79,7 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
   <h1>Sylheti Aunty</h1>
   <div class="step-label" id="stepLabel">Identity</div>
   <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+  <div class="status" id="status">Loading...</div>
 </div>
 <div class="container">
 <div class="tab-content active" id="tab-generator">
@@ -134,11 +136,9 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
 
 <div class="tab-content" id="tab-settings">
   <div style="font-weight:600;margin-bottom:12px">Settings</div>
-  <div id="r2Status" style="font-size:13px;color:var(--muted);margin-bottom:12px">R2 ready</div>
-  <button class="save-btn" onclick="syncToR2()">Sync to R2</button>
-  <button class="save-btn" style="margin-top:8px;background:var(--border);color:var(--text)" onclick="loadFromR2()">Load from R2</button>
+  <div id="r2Status" style="font-size:13px;color:var(--muted);margin-bottom:12px">Cloud storage ready</div>
   <button class="save-btn" style="margin-top:20px;background:var(--border);color:var(--text)" onclick="toggleTheme()">Toggle light / dark</button>
-  <p style="font-size:13px;color:var(--muted);margin-top:16px">Data stays in the browser. Use Sync to backup to Cloudflare R2. Load pulls the latest backup.</p>
+  <p style="font-size:13px;color:var(--muted);margin-top:16px">Everything saves automatically to Cloudflare. Open on any device and your looks and gallery are already there.</p>
 </div>
 </div>
 
@@ -172,12 +172,13 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
 <script>
 const R2_PUBLIC = "https://pub-7cb4a1b54a134b53a119508373f0f3e7.r2.dev";
 const R2_PREFIX = "aunty-prompt-refs/aunty-prompt-refs";
+const WORKER = "https://aunty-sync.mali01249.workers.dev";
 
-let saved = JSON.parse(localStorage.getItem("auntyLooks") || "[]");
-let galleryItems = JSON.parse(localStorage.getItem("auntyGallery") || "[]");
+let saved = [];
+let galleryItems = [];
 let current = 0, detailLevel = "short", selections = {};
 let galleryFilter = { desi: "all", type: "all" };
-let lastDesi = localStorage.getItem("lastDesi") !== "false";
+let lastDesi = true;
 
 const steps = [
   {name:"Identity", key:null},
@@ -241,10 +242,48 @@ const steps = [
   ]}
 ];
 
+function setStatus(msg) {
+  document.getElementById("status").textContent = msg;
+}
+
+async function loadData() {
+  try {
+    setStatus("Loading from cloud...");
+    const res = await fetch(WORKER + "/backup");
+    if (res.ok) {
+      const data = await res.json();
+      saved = data.saved || [];
+      galleryItems = data.gallery || [];
+      lastDesi = data.lastDesi !== false;
+    }
+    setStatus("Ready");
+  } catch (e) {
+    setStatus("Offline mode");
+  }
+  renderSaved();
+  renderGallery();
+  const dt = document.getElementById("desiToggle");
+  if (dt) dt.textContent = "Desi: " + (lastDesi ? "On" : "Off");
+}
+
+async function saveData() {
+  try {
+    setStatus("Saving...");
+    await fetch(WORKER + "/backup", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ saved, gallery: galleryItems, lastDesi, ts: Date.now() })
+    });
+    setStatus("Saved");
+  } catch (e) {
+    setStatus("Save failed");
+  }
+}
+
 function toggleDesi() {
   lastDesi = !lastDesi;
-  localStorage.setItem("lastDesi", lastDesi);
   document.getElementById("desiToggle").textContent = "Desi: " + (lastDesi ? "On" : "Off");
+  saveData();
 }
 
 function init() {
@@ -274,11 +313,8 @@ function init() {
     if (step.items && step.name !== "Identity") renderGrid(i);
   });
   updateNav();
-  renderSaved();
-  renderGallery();
+  loadData();
   if (localStorage.getItem("theme") === "light") document.body.classList.add("light");
-  const dt = document.getElementById("desiToggle");
-  if (dt) dt.textContent = "Desi: " + (lastDesi ? "On" : "Off");
 }
 
 function renderGrid(i) {
@@ -375,7 +411,7 @@ function saveLook() {
     thumbnail: null
   };
   saved.unshift(look);
-  localStorage.setItem("auntyLooks", JSON.stringify(saved));
+  saveData();
   renderSaved();
   switchTab("saved");
 }
@@ -435,7 +471,7 @@ function loadLook(id) {
 
 function deleteLook(id) {
   saved = saved.filter(l => l.id !== id);
-  localStorage.setItem("auntyLooks", JSON.stringify(saved));
+  saveData();
   closeCharPage();
   renderSaved();
 }
@@ -470,22 +506,30 @@ function setGalleryFilter(type, val, btn) {
   renderGallery();
 }
 
-function handleFiles(files) {
-  Array.from(files).forEach(f => {
-    const reader = new FileReader();
-    reader.onload = e => {
+async function handleFiles(files) {
+  for (const f of Array.from(files)) {
+    const key = "uploads/" + Date.now() + "-" + f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    setStatus("Uploading...");
+    try {
+      await fetch(WORKER + "/upload/" + key, {
+        method: "PUT",
+        headers: { "Content-Type": f.type },
+        body: f
+      });
+      const publicUrl = R2_PUBLIC + "/" + key;
       galleryItems.unshift({
         id: Date.now() + Math.random(),
-        src: e.target.result,
+        src: publicUrl,
         type: f.type.startsWith("video") ? "video" : "image",
         desi: lastDesi,
         name: f.name
       });
-      localStorage.setItem("auntyGallery", JSON.stringify(galleryItems));
+      await saveData();
       renderGallery();
-    };
-    reader.readAsDataURL(f);
-  });
+    } catch (e) {
+      setStatus("Upload failed");
+    }
+  }
 }
 
 function handlePaste(e) {
@@ -510,7 +554,7 @@ function handleLink(url) {
     desi: lastDesi,
     name: url
   });
-  localStorage.setItem("auntyGallery", JSON.stringify(galleryItems));
+  saveData();
   renderGallery();
   document.getElementById("pasteInput").value = "";
 }
