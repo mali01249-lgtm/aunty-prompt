@@ -369,7 +369,7 @@ function saveLook() {
   saved.push(look);
   localStorage.setItem("auntyLooks", JSON.stringify(saved));
   renderSaved();
-  if (gapi.client.getToken()) { createDriveFolder(look); saveAllToDrive(); }
+  if (gapi.client.getToken()) { try { createDriveFolder(look); } catch(e){} saveAllToDrive(); }
   alert("Saved");
 }
 
@@ -757,8 +757,20 @@ async function loadFromDrive() {
       const bRes = await gapi.client.drive.files.get({fileId: backupList.result.files[0].id, alt: "media"});
       const data = typeof bRes.body === "string" ? JSON.parse(bRes.body) : bRes.result;
       if (Array.isArray(data) && data.length) {
-        saved = data;
+        saved = data.map(l => {
+          if (!l.images) l.images = [];
+          // keep any data urls
+          return l;
+        });
         localStorage.setItem("auntyLooks", JSON.stringify(saved));
+        // also push images into galleryItems if missing
+        galleryItems = [];
+        saved.forEach(l => {
+          (l.images||[]).forEach(src => {
+            if (src && src.startsWith("data:")) galleryItems.push({type:"image", src, desi: l.desi!==false, id: Date.now()+Math.random()});
+          });
+        });
+        localStorage.setItem("auntyGallery", JSON.stringify(galleryItems));
         renderSaved();
         renderGallery();
         document.getElementById("driveStatus").textContent = "Restored " + saved.length + " looks";
