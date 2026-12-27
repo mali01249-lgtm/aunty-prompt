@@ -155,6 +155,7 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
   <div class="add-bar">
     <input type="file" id="fileUpload" accept="image/*,video/*" multiple style="display:none" onchange="handleFiles(this.files)">
     <button onclick="document.getElementById('fileUpload').click()">Upload</button>
+    <button onclick="showBoards()" style="background:var(--border);color:var(--text)">Boards</button>
     <button id="desiToggle" onclick="toggleDesi()" style="background:var(--border);color:var(--text)">Desi: On</button>
     <input id="pasteInput" placeholder="Paste image, Reddit or video link" onpaste="handlePaste(event)" onkeydown="if(event.key==='Enter')handleLink(this.value)">
     <button onclick="handleLink(document.getElementById('pasteInput').value)">Add</button>
@@ -178,6 +179,13 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
   <div id="charContent"></div>
 </div>
 
+<div class="character-page" id="boardsPage">
+  <div class="char-header">
+    <button onclick="closeBoards()">✕</button>
+    <div style="font-weight:600;flex:1" id="boardsTitle">Boards</div>
+  </div>
+  <div id="boardsContent"></div>
+</div>
 <div class="lightbox" id="lightbox">
   <button class="close" onclick="closeLightbox()">✕</button>
   <button class="lb-nav lb-prev" onclick="lbPrev()">‹</button>
@@ -258,6 +266,7 @@ const WORKER = "https://aunty-sync.mali01249.workers.dev";
 
 let saved = [];
 let galleryItems = [];
+let boards = [];
 let current = 0, detailLevel = "short", selections = {};
 let galleryFilter = { desi: "all", type: "all", source: "all", fav: "all" };
 let lastDesi = true;
@@ -360,6 +369,7 @@ async function loadData() {
       const data = await res.json();
       saved = data.saved || [];
       galleryItems = data.gallery || [];
+      boards = data.boards || [];
       lastDesi = data.lastDesi !== false;
     }
     setStatus("Ready");
@@ -378,7 +388,7 @@ async function saveData() {
     await fetch(WORKER + "/backup", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ saved, gallery: galleryItems, lastDesi, ts: Date.now() })
+      body: JSON.stringify({ saved, gallery: galleryItems, boards, lastDesi, ts: Date.now() })
     });
     setStatus("Saved");
   } catch (e) {
@@ -813,6 +823,7 @@ function showGalleryMenu(item, btn) {
   menu.innerHTML = `
     <div style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border)" onclick="toggleGalleryDesi('${item.id}')">${item.desi ? "Mark Non-Desi" : "Mark Desi"}</div>
     <div style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border)" onclick="toggleFavFromMenu('${item.id}')">${item.fav ? "Unfavorite" : "Favorite"}</div>
+    <div style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border)" onclick="addToBoardMenu('${item.id}')">Add to board</div>
     <div style="padding:10px 14px;cursor:pointer;color:#e60023" onclick="deleteGalleryItem('${item.id}')">Delete</div>
   `;
   btn.parentElement.appendChild(menu);
@@ -983,6 +994,92 @@ function setupSwipe() {
 function closeLightbox() {
   document.getElementById("lightbox").style.display = "none";
   document.getElementById("lbVideo").pause();
+}
+
+function showBoards() {
+  document.getElementById("boardsTitle").textContent = "Boards";
+  const el = document.getElementById("boardsContent");
+  el.innerHTML = `<button onclick="createBoard()" style="width:100%;margin-bottom:12px">New board</button><div class="masonry" id="boardsList"></div>`;
+  renderBoardsList();
+  document.getElementById("boardsPage").classList.add("active");
+}
+
+function renderBoardsList() {
+  const el = document.getElementById("boardsList");
+  if (!el) return;
+  el.innerHTML = "";
+  boards.forEach(b => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.style.position = "relative";
+    div.onclick = () => openBoard(b.id);
+    const count = (b.imageIds || []).length;
+    div.innerHTML = `<div style="height:100px;background:#222;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px">${b.name}</div><div style="padding:6px;font-size:12px">${count} items</div>`;
+    const del = document.createElement("button");
+    del.textContent = "✕";
+    del.style.cssText = "position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,0.6);color:#fff;border:none;font-size:12px;";
+    del.onclick = (e) => { e.stopPropagation(); deleteBoard(b.id); };
+    div.appendChild(del);
+    el.appendChild(div);
+  });
+}
+
+function createBoard() {
+  const name = prompt("Board name");
+  if (!name) return;
+  boards.push({ id: Date.now(), name, imageIds: [] });
+  saveData();
+  renderBoardsList();
+}
+
+function deleteBoard(id) {
+  if (!confirm("Delete this board?")) return;
+  boards = boards.filter(b => b.id !== id);
+  saveData();
+  renderBoardsList();
+}
+
+function openBoard(id) {
+  const b = boards.find(x => x.id === id);
+  if (!b) return;
+  document.getElementById("boardsTitle").textContent = b.name;
+  const el = document.getElementById("boardsContent");
+  el.innerHTML = `<div class="masonry" id="boardItems"></div>`;
+  const container = document.getElementById("boardItems");
+  const all = [];
+  galleryItems.forEach(item => all.push(item));
+  saved.forEach(look => {
+    (look.images || []).forEach(src => {
+      all.push({ id: "look-" + look.id + "-" + src, src, type: "image", name: look.name });
+    });
+  });
+  (b.imageIds || []).forEach(imgId => {
+    const item = all.find(i => i.id == imgId);
+    if (!item) return;
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `<img src="${item.src}" style="width:100%;border-radius:8px">`;
+    div.onclick = () => openLightbox(item);
+    container.appendChild(div);
+  });
+}
+
+function closeBoards() {
+  document.getElementById("boardsPage").classList.remove("active");
+}
+
+function addToBoardMenu(itemId) {
+  document.getElementById("galleryMenu")?.remove();
+  if (!boards.length) { alert("Create a board first"); return; }
+  const names = boards.map((b, i) => (i+1) + ". " + b.name).join("\n");
+  const choice = prompt("Add to board:\n" + names + "\n\nEnter number");
+  const idx = parseInt(choice) - 1;
+  if (isNaN(idx) || !boards[idx]) return;
+  const b = boards[idx];
+  if (!b.imageIds) b.imageIds = [];
+  if (!b.imageIds.includes(itemId)) b.imageIds.push(itemId);
+  saveData();
+  alert("Added to " + b.name);
 }
 
 function switchTab(tab) {
