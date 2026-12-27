@@ -589,7 +589,8 @@ function renderGallery() {
         type: src.includes(".mp4") || src.includes("video") ? "video" : "image",
         desi: true,
         name: look.name,
-        fromLook: look.name
+        fromLook: look.name,
+        lookId: look.id
       });
     });
   });
@@ -611,9 +612,64 @@ function renderGallery() {
     if (item.fromLook) {
       div.innerHTML += `<div style="position:absolute;bottom:6px;left:6px;background:rgba(0,0,0,0.6);color:#fff;font-size:11px;padding:2px 6px;border-radius:4px">${item.fromLook}</div>`;
     }
+    const opts = document.createElement("button");
+    opts.textContent = "⋮";
+    opts.style.cssText = "position:absolute;top:6px;left:6px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,0.6);color:#fff;border:none;font-size:16px;z-index:5;";
+    opts.onclick = (e) => { e.stopPropagation(); showGalleryMenu(item, opts); };
+    div.appendChild(opts);
     div.onclick = () => openLightbox(item);
     el.appendChild(div);
   });
+}
+
+function showGalleryMenu(item, btn) {
+  const existing = document.getElementById("galleryMenu");
+  if (existing) existing.remove();
+  const menu = document.createElement("div");
+  menu.id = "galleryMenu";
+  menu.style.cssText = "position:absolute;top:36px;left:6px;background:var(--card);border:1px solid var(--border);border-radius:10px;z-index:10;min-width:140px;box-shadow:0 4px 12px rgba(0,0,0,0.4);";
+  menu.innerHTML = `
+    <div style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border)" onclick="toggleGalleryDesi('${item.id}')">${item.desi ? "Mark Non-Desi" : "Mark Desi"}</div>
+    <div style="padding:10px 14px;cursor:pointer;color:#e60023" onclick="deleteGalleryItem('${item.id}')">Delete</div>
+  `;
+  btn.parentElement.appendChild(menu);
+  setTimeout(() => {
+    document.addEventListener("click", function closer(e) {
+      if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener("click", closer); }
+    }, { once: true });
+  }, 10);
+}
+
+function toggleGalleryDesi(id) {
+  const item = galleryItems.find(i => i.id == id);
+  if (item) {
+    item.desi = !item.desi;
+    saveData();
+    renderGallery();
+    return;
+  }
+  document.getElementById("galleryMenu")?.remove();
+}
+
+function deleteGalleryItem(id) {
+  if (String(id).startsWith("look-")) {
+    const parts = id.split("-");
+    const lookId = parts[1];
+    const src = parts.slice(2).join("-");
+    const look = saved.find(l => l.id == lookId);
+    if (look) {
+      look.images = (look.images || []).filter(s => s !== src);
+      if (look.thumbnail === src) look.thumbnail = look.images[0] || null;
+      saveData();
+      renderSaved();
+      renderGallery();
+    }
+  } else {
+    galleryItems = galleryItems.filter(i => i.id != id);
+    saveData();
+    renderGallery();
+  }
+  document.getElementById("galleryMenu")?.remove();
 }
 
 function setGalleryFilter(type, val, btn) {
