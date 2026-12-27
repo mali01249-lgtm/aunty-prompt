@@ -171,17 +171,13 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
 
 <script>
 const R2_PUBLIC = "https://pub-7cb4a1b54a134b53a119508373f0f3e7.r2.dev";
-const R2_ENDPOINT = "https://5530810ffdc4dac7c18e1705b9bb7084.r2.cloudflarestorage.com";
-const R2_ACCESS_KEY = "2710f4ee0d897acc644a47bf9f712a01";
-const R2_SECRET_KEY = "adf97ea16387db288ec656eecccbc07fe85adbc9638de534d61d4dc0a0794361";
-const R2_BUCKET = "ap-gallery";
+const R2_PREFIX = "aunty-prompt-refs";
 
 let saved = JSON.parse(localStorage.getItem("auntyLooks") || "[]");
 let galleryItems = JSON.parse(localStorage.getItem("auntyGallery") || "[]");
 let current = 0, detailLevel = "short", selections = {};
 let galleryFilter = { desi: "all", type: "all" };
 let lastDesi = localStorage.getItem("lastDesi") !== "false";
-let lightboxItems = [], lightboxIndex = 0;
 
 const steps = [
   {name:"Identity", key:null},
@@ -251,42 +247,6 @@ function toggleDesi() {
   document.getElementById("desiToggle").textContent = "Desi: " + (lastDesi ? "On" : "Off");
 }
 
-async function loadFromR2() {
-  try {
-    const res = await fetch(R2_PUBLIC + "/aunty-backup.json?t=" + Date.now());
-    if (!res.ok) throw new Error("No backup yet");
-    const data = await res.json();
-    if (data.saved) { saved = data.saved; localStorage.setItem("auntyLooks", JSON.stringify(saved)); }
-    if (data.gallery) { galleryItems = data.gallery; localStorage.setItem("auntyGallery", JSON.stringify(galleryItems)); }
-    renderSaved();
-    renderGallery();
-    document.getElementById("r2Status").textContent = "Loaded from R2";
-  } catch (e) {
-    document.getElementById("r2Status").textContent = "Load failed: " + e.message;
-  }
-}
-
-async function syncToR2() {
-  document.getElementById("r2Status").textContent = "Syncing...";
-  const backup = { saved, gallery: galleryItems, ts: Date.now() };
-  try {
-    const body = JSON.stringify(backup);
-    const url = R2_ENDPOINT + "/" + R2_BUCKET + "/aunty-backup.json";
-    const res = await fetch(url, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body
-    });
-    if (!res.ok) throw new Error(await res.text());
-    document.getElementById("r2Status").textContent = "Synced to R2";
-  } catch (e) {
-    document.getElementById("r2Status").textContent = "Sync needs Worker (see notes)";
-    console.log(e);
-  }
-}
-
 function init() {
   const container = document.getElementById("screens");
   steps.forEach((step, i) => {
@@ -319,7 +279,6 @@ function init() {
   if (localStorage.getItem("theme") === "light") document.body.classList.add("light");
   const dt = document.getElementById("desiToggle");
   if (dt) dt.textContent = "Desi: " + (lastDesi ? "On" : "Off");
-  setTimeout(loadFromR2, 500);
 }
 
 function renderGrid(i) {
@@ -333,7 +292,7 @@ function renderGrid(i) {
     pin.onclick = () => selectItem(i, item.id, pin);
     if (item.file) {
       const folder = step.folder || "";
-      const src = R2_PUBLIC + "/" + (folder ? folder + "/" : "") + item.file;
+      const src = R2_PUBLIC + "/" + R2_PREFIX + "/" + folder + "/" + item.file;
       pin.innerHTML = `<img src="${src}" alt="${item.label}"><div class="label">${item.label}</div><div class="check">✓</div>`;
     } else {
       pin.innerHTML = `<div class="label" style="padding:20px 8px;text-align:center">${item.label}</div><div class="check">✓</div>`;
@@ -456,9 +415,7 @@ function openChar(look) {
   const content = document.getElementById("charContent");
   content.innerHTML = `<div class="output">${look.prompt || ""}</div>
     <button onclick="loadLook(${look.id})" style="margin-top:8px;width:100%">Load into generator</button>
-    <button onclick="deleteLook(${look.id})" style="margin-top:8px;width:100%;background:var(--border);color:var(--text)">Delete</button>
-    <div style="margin-top:16px;font-weight:600">Uploads</div>
-    <div id="charImages"></div>`;
+    <button onclick="deleteLook(${look.id})" style="margin-top:8px;width:100%;background:var(--border);color:var(--text)">Delete</button>`;
   document.getElementById("charPage").classList.add("active");
 }
 
