@@ -82,9 +82,25 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
 .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,0.5); color: #fff; border: none; font-size: 20px; z-index: 101; }
 .lb-prev { left: 10px; }
 .lb-next { right: 10px; }
+.pin-wall { position: fixed; inset: 0; background: var(--bg); z-index: 200; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+.pin-wall.hidden { display: none; }
+.pin-box { background: var(--card); border-radius: 16px; padding: 32px 24px; text-align: center; width: 280px; }
+.pin-box h2 { font-size: 18px; margin-bottom: 8px; }
+.pin-box p { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+.pin-input { width: 100%; padding: 14px; font-size: 24px; text-align: center; letter-spacing: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); margin-bottom: 12px; }
+.pin-error { color: #e60023; font-size: 13px; height: 18px; margin-bottom: 8px; }
 </style>
 </head>
 <body>
+<div class="pin-wall" id="pinWall">
+  <div class="pin-box">
+    <h2>Enter PIN</h2>
+    <p>This site is private</p>
+    <input type="password" class="pin-input" id="pinInput" maxlength="4" inputmode="numeric" placeholder="••••" autocomplete="off">
+    <div class="pin-error" id="pinError"></div>
+    <button onclick="checkPin()" style="width:100%">Unlock</button>
+  </div>
+</div>
 <div class="header">
   <h1>Sylheti Aunty</h1>
   <div class="step-label" id="stepLabel">Identity</div>
@@ -184,6 +200,27 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
 </div></div>
 
 <script>
+const PIN = "4303";
+
+function checkPin() {
+  const val = document.getElementById("pinInput").value;
+  if (val === PIN) {
+    sessionStorage.setItem("unlocked", "1");
+    document.getElementById("pinWall").classList.add("hidden");
+  } else {
+    document.getElementById("pinError").textContent = "Wrong PIN";
+    document.getElementById("pinInput").value = "";
+  }
+}
+
+document.getElementById("pinInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") checkPin();
+});
+
+if (sessionStorage.getItem("unlocked") === "1") {
+  document.getElementById("pinWall").classList.add("hidden");
+}
+
 const R2_PUBLIC = "https://pub-7cb4a1b54a134b53a119508373f0f3e7.r2.dev";
 const R2_PREFIX = "aunty-prompt-refs/aunty-prompt-refs";
 const WORKER = "https://aunty-sync.mali01249.workers.dev";
