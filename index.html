@@ -621,7 +621,9 @@ function saveLook() {
     selections: {...selections},
     prompt: document.getElementById("output").textContent,
     images: [],
-    thumbnail: null
+    thumbnail: null,
+    notes: "",
+    docs: []
   };
   saved.unshift(look);
   saveData();
@@ -666,12 +668,71 @@ function openChar(look) {
   content.innerHTML = `<div class="output">${look.prompt || ""}</div>
     <button onclick="loadLook(${look.id})" style="margin-top:8px;width:100%">Load into generator</button>
     <button onclick="deleteLook(${look.id})" style="margin-top:8px;width:100%;background:var(--border);color:var(--text)">Delete</button>
+    <div style="margin-top:16px;font-weight:600">Notes</div>
+    <textarea id="charNotes" style="width:100%;min-height:80px;margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px" placeholder="Story bits, dialogue, world-building...">${look.notes || ""}</textarea>
+    <button onclick="saveNotes()" style="margin-top:6px;width:100%;background:var(--border);color:var(--text)">Save notes</button>
+    <div style="margin-top:16px;font-weight:600">Story files</div>
+    <input type="file" id="docUpload" accept=".txt,.docx,.pdf,.md" multiple style="display:none" onchange="uploadDocs(this.files)">
+    <button onclick="document.getElementById('docUpload').click()" style="margin-top:6px;width:100%;background:var(--border);color:var(--text)">Upload document</button>
+    <div id="docList" style="margin-top:8px"></div>
     <div style="margin-top:16px;font-weight:600">Uploads for this look</div>
     <input type="file" id="charUpload" accept="image/*,video/*" multiple style="display:none" onchange="uploadToLook(this.files)">
     <button onclick="document.getElementById('charUpload').click()" style="margin-top:8px;width:100%;background:var(--border);color:var(--text)">Upload images</button>
     <div class="char-images" id="charImages"></div>`;
   renderCharImages(look);
+  renderDocs(look);
   document.getElementById("charPage").classList.add("active");
+}
+
+function saveNotes() {
+  const look = saved.find(l => l.id === currentLookId);
+  if (!look) return;
+  look.notes = document.getElementById("charNotes").value;
+  saveData();
+  setStatus("Notes saved");
+}
+
+function renderDocs(look) {
+  const el = document.getElementById("docList");
+  if (!el) return;
+  el.innerHTML = "";
+  (look.docs || []).forEach(d => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px";
+    row.innerHTML = `<a href="${d.url}" target="_blank" style="color:var(--text);text-decoration:none">${d.name}</a><button onclick="deleteDoc('${d.url}')" style="padding:4px 10px;font-size:12px;background:var(--border);color:var(--text)">✕</button>`;
+    el.appendChild(row);
+  });
+}
+
+async function uploadDocs(files) {
+  const look = saved.find(l => l.id === currentLookId);
+  if (!look) return;
+  if (!look.docs) look.docs = [];
+  for (const f of Array.from(files)) {
+    const key = "docs/" + look.id + "/" + Date.now() + "-" + f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    setStatus("Uploading...");
+    try {
+      await fetch(WORKER + "/upload/" + key, {
+        method: "PUT",
+        headers: { "Content-Type": f.type || "application/octet-stream" },
+        body: f
+      });
+      const publicUrl = R2_PUBLIC + "/" + key;
+      look.docs.push({ name: f.name, url: publicUrl });
+      await saveData();
+      renderDocs(look);
+    } catch (e) {
+      setStatus("Upload failed");
+    }
+  }
+}
+
+function deleteDoc(url) {
+  const look = saved.find(l => l.id === currentLookId);
+  if (!look) return;
+  look.docs = (look.docs || []).filter(d => d.url !== url);
+  saveData();
+  renderDocs(look);
 }
 
 function renderCharImages(look) {
