@@ -1,1 +1,365 @@
-PLACEHOLDER
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sylheti Aunty Prompt</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: #f7f7f7; color: #111; }
+.header { padding: 16px 20px 8px; background: #fff; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid #eee; }
+.progress { height: 3px; background: #eee; border-radius: 2px; margin: 8px 0 4px; }
+.progress-bar { height: 100%; background: #e60023; border-radius: 2px; transition: width 0.3s; }
+.step-label { font-size: 13px; color: #666; }
+h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+.container { max-width: 1000px; margin: 0 auto; padding: 16px 16px 110px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.pin { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; position: relative; }
+.pin:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+.pin.selected { outline: 3px solid #e60023; outline-offset: -1px; }
+.pin img { width: 100%; height: 200px; object-fit: cover; display: block; }
+.pin .label { padding: 8px 10px 12px; font-size: 13px; font-weight: 500; }
+.check { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; background: #e60023; color: white; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 13px; font-weight: bold; }
+.pin.selected .check { display: flex; }
+.nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #eee; padding: 12px 16px; }
+.nav-inner { max-width: 1000px; margin: 0 auto; width: 100%; display: flex; gap: 12px; }
+button { flex: 1; padding: 14px; border: none; border-radius: 24px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.btn-back { background: #eee; color: #111; }
+.btn-next, .btn-generate { background: #e60023; color: white; }
+.btn-next:disabled, .btn-generate:disabled { background: #ccc; cursor: not-allowed; }
+.screen { display: none; }
+.screen.active { display: block; }
+.identity input { width: 100%; padding: 14px; margin: 8px 0 16px; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; }
+.identity label { font-weight: 500; font-size: 14px; }
+.diaspora { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.diaspora button { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 12px; font-size: 14px; }
+.diaspora button.selected { background: #111; color: white; border-color: #111; }
+.detail-btns { display: flex; gap: 8px; margin: 16px 0; }
+.detail-btns button { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 10px; font-size: 14px; }
+.detail-btns button.active { background: #111; color: white; border-color: #111; }
+.output { background: #fff; border-radius: 16px; padding: 20px; margin-top: 12px; white-space: pre-wrap; font-size: 14px; line-height: 1.5; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.copy-btn, .save-btn { margin-top: 8px; background: #111; color: white; border-radius: 12px; padding: 12px; width: 100%; }
+.extra { margin-top: 20px; }
+.extra summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.extra-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.extra-btns button { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 10px 14px; font-size: 13px; flex: none; }
+.saved-row { display: flex; gap: 10px; overflow-x: auto; padding: 8px 0 16px; }
+.saved-card { min-width: 140px; background: #fff; border-radius: 12px; padding: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); cursor: pointer; position: relative; }
+.saved-card .star { position: absolute; top: 6px; right: 6px; font-size: 16px; }
+.saved-card .rank { font-size: 12px; color: #666; }
+@media (max-width: 600px) {
+  .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pin img { height: 160px; }
+}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Sylheti Aunty</h1>
+  <div class="step-label" id="stepLabel">Identity</div>
+  <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+</div>
+<div class="container">
+  <div id="savedSection" style="display:none">
+    <div style="font-weight:600;margin-bottom:6px">Saved looks</div>
+    <div class="saved-row" id="savedRow"></div>
+  </div>
+  <div id="screens"></div>
+  <div id="outputScreen" class="screen">
+    <div class="detail-btns">
+      <button class="active" onclick="setDetail('short')">Short</button>
+      <button onclick="setDetail('medium')">Medium</button>
+      <button onclick="setDetail('detailed')">Detailed</button>
+    </div>
+    <div class="output" id="output"></div>
+    <button class="copy-btn" onclick="copyPrompt()">Copy</button>
+    <button class="save-btn" onclick="saveLook()">Save look</button>
+    <details class="extra">
+      <summary>Additional prompts</summary>
+      <div class="extra-btns">
+        <button onclick="genExtra('facecard')">Face card</button>
+        <button onclick="genExtra('side')">Side profile</button>
+        <button onclick="genExtra('rear')">Rear view</button>
+        <button onclick="genExtra('selfie')">Selfie</button>
+      </div>
+    </details>
+  </div>
+</div>
+<div class="nav"><div class="nav-inner">
+  <button class="btn-back" id="backBtn" onclick="prevStep()" style="display:none">Back</button>
+  <button class="btn-next" id="nextBtn" onclick="nextStep()">Next</button>
+  <button class="btn-generate" id="generateBtn" onclick="generate()" style="display:none">Generate</button>
+</div></div>
+<script>
+const BASE = "";
+const steps = [
+  {name:"Identity", key:null},
+  {name:"Face", key:"face", folder:"face-refs", items:[
+    {id:"oval",label:"Oval",file:"F01-Oval.png"},{id:"round",label:"Round",file:"F02-Round.png"},
+    {id:"square",label:"Square",file:"F03-Square.png"},{id:"heart",label:"Heart",file:"F04-Heart.png"},
+    {id:"oblong",label:"Oblong",file:"F05-Oblong.png"},{id:"diamond",label:"Diamond",file:"F06-Diamond.png"}
+  ]},
+  {name:"Body", key:"body", folder:"body-shapes", items:[
+    {id:"thick",label:"Thick Curvy",file:"B01-Thick-Curvy.png"},{id:"plump",label:"Plump Soft",file:"B02-Plump-Soft.png"},
+    {id:"hourglass",label:"Hourglass",file:"B03-Hourglass.png"},{id:"pear",label:"Pear",file:"B04-Pear.png"},
+    {id:"defined",label:"Defined Waist",file:"B05-Defined-Waist-Fuller-Hips.png"},{id:"fuller",label:"Fuller All Over",file:"B06-Fuller-All-Over.png"},
+    {id:"fullbust",label:"Full Bust Wide Hips",file:"B07-Full-Bust-Wide-Hips.png"},{id:"lower",label:"Fuller Lower Body",file:"B08-Fuller-Lower-Body.png"}
+  ]},
+  {name:"Breast Shape", key:"breast", folder:"breast-shapes", items:[
+    {id:"round",label:"Round",file:"BR01-Round.png"},{id:"teardrop",label:"Teardrop",file:"BR02-Teardrop.png"},
+    {id:"sideset",label:"Side Set",file:"BR03-Side-Set.png"},{id:"bell",label:"Bell",file:"BR04-Bell.png"}
+  ]},
+  {name:"Bust Under Clothes", key:"bustunder", folder:"bust-under-clothes", items:[
+    {id:"high",label:"High Rounded",file:"BU01-High-Rounded.png"},{id:"lower",label:"Lower Fuller",file:"BU02-Lower-Fuller.png"},{id:"heavy",label:"Heavy",file:"BU03-Heavy.png"}
+  ]},
+  {name:"Rear View", key:"rear", folder:"rear-view", items:[
+    {id:"curvy",label:"Curvy",file:"R01-Curvy.png"},{id:"fuller",label:"Fuller Softer",file:"R02-Fuller-Softer.png"},{id:"defined",label:"Defined",file:"R03-Defined.png"}
+  ]},
+  {name:"Clothing", key:"clothing", folder:"clothing", items:[
+    {id:"cotton",label:"Cotton Saree",file:"C01-Cotton-Saree.png"},{id:"silk",label:"Silk Saree",file:"C02-Silk-Saree.png"},
+    {id:"loose",label:"Loose Salwar",file:"C03-Loose-Salwar-Kameez.png"},{id:"fitted",label:"Fitted Salwar",file:"C04-Fitted-Salwar-Kameez.png"},
+    {id:"house",label:"House Dress",file:"C05-House-Dress.png"},{id:"western",label:"Western Casual",file:"C06-Western-Casual.png"}
+  ]},
+  {name:"Scarf / Hijab", key:"scarf", folder:"scarf-hijab", items:[
+    {id:"loose",label:"Loose Scarf",file:"S01-Loose-Scarf.png"},{id:"plain",label:"Plain Hijab",file:"S02-Plain-Hijab.png"},
+    {id:"patterned",label:"Patterned Hijab",file:"S03-Patterned-Hijab.png"},{id:"none",label:"No Covering",file:"S04-No-Covering.png"},
+    {id:"dupatta",label:"Sheer Dupatta",file:"S05-Sheer-Dupatta.png"}
+  ]},
+  {name:"Clothing Fit", key:"fit", folder:"clothing-fit", items:[
+    {id:"loose",label:"Loose",file:"CF01-Loose.png"},{id:"fitted",label:"Fitted",file:"CF02-Fitted.png"},
+    {id:"tight",label:"Tight",file:"CF03-Tight.png"},{id:"open",label:"Slightly Open",file:"CF04-Slightly-Open.png"}
+  ]},
+  {name:"Makeup", key:"makeup", folder:"makeup", items:[
+    {id:"none",label:"No Makeup",file:"M01-No-Makeup.png"},{id:"light",label:"Everyday Light",file:"M02-Everyday-Light.png"},
+    {id:"bindi",label:"Traditional Bindi",file:"M03-Traditional-Bindi.png"},{id:"glam",label:"Soft Glam",file:"M04-Soft-Glam.png"},
+    {id:"bold",label:"Bold Lipstick",file:"M05-Bold-Lipstick.png"},{id:"kajal",label:"Kajal Simple",file:"M06-Kajal-Simple.png"}
+  ]},
+  {name:"Lips", key:"lips", folder:"lips", items:[
+    {id:"thin",label:"Thin",file:"L01-Thin.png"},{id:"medium",label:"Medium",file:"L02-Medium.png"},
+    {id:"full",label:"Full",file:"L03-Full.png"},{id:"veryfull",label:"Very Full",file:"L04-Very-Full.png"},
+    {id:"nude",label:"Nude",file:"L05-Nude.png"},{id:"rose",label:"Rose",file:"L06-Rose.png"},
+    {id:"berry",label:"Berry",file:"L07-Berry.png"},{id:"red",label:"Red",file:"L08-Red.png"},{id:"none",label:"None",file:"L09-None.png"}
+  ]},
+  {name:"Hair", key:"hair", folder:"hair", items:[
+    {id:"tied",label:"Tied Back",file:"H01-Tied-Back.png"},{id:"loose",label:"Loose",file:"H02-Loose.png"},
+    {id:"bun",label:"Bun",file:"H03-Bun.png"},{id:"half",label:"Half Up",file:"H04-Half-Up.png"}
+  ]},
+  {name:"Accessories", key:"accessories", folder:"accessories", items:[
+    {id:"bangles",label:"Bangles Necklace",file:"A01-Bangles-Necklace.png"},{id:"none",label:"None",file:"A02-None.png"},
+    {id:"heavy",label:"Heavy Gold",file:"A03-Heavy-Gold-Pati-Haar.png"}
+  ]},
+  {name:"Expression", key:"expression", folder:"expression", items:[
+    {id:"neutral",label:"Neutral",file:"E01-Neutral.png"},{id:"smile",label:"Slight Smile",file:"E02-Slight-Smile.png"},
+    {id:"away",label:"Looking Away",file:"E03-Looking-Away.png"},{id:"tired",label:"Tired",file:"E04-Tired.png"}
+  ]},
+  {name:"Setting", key:"setting", folder:"setting", items:[
+    {id:"kitchen",label:"Kitchen",file:"SET01-Kitchen.png"},{id:"living",label:"Living Room",file:"SET02-Living-Room.png"},
+    {id:"bedroom",label:"Bedroom",file:"SET03-Bedroom.png"},{id:"hallway",label:"Hallway",file:"SET04-Hallway.png"}
+  ]},
+  {name:"Pose", key:"pose", folder:"pose", items:[
+    {id:"standing",label:"Standing",file:"P01-Standing.png"},{id:"sitting",label:"Sitting",file:"P02-Sitting.png"},
+    {id:"leaning",label:"Leaning",file:"P03-Leaning.png"},{id:"threequarter",label:"Three Quarter",file:"P04-Three-Quarter.png"}
+  ]},
+  {name:"Intensity", key:"intensity", folder:null, items:[
+    {id:"everyday",label:"Everyday"},{id:"suggestive",label:"Suggestive"},{id:"intimate",label:"Intimate"},{id:"explicit",label:"Explicit"}
+  ]}
+];
+let current = 0;
+const selections = {};
+let detailLevel = "short";
+let saved = JSON.parse(localStorage.getItem("auntyLooks") || "[]");
+function init() {
+  const container = document.getElementById("screens");
+  steps.forEach((step, i) => {
+    const div = document.createElement("div");
+    div.className = "screen" + (i === 0 ? " active" : "");
+    div.id = "screen-" + i;
+    if (step.name === "Identity") {
+      div.innerHTML = `<div class="identity">
+        <label>Name</label><input id="name" placeholder="e.g. Nasreen">
+        <label>Age</label><input id="age" type="number" value="38">
+        <label>Diaspora type</label>
+        <div class="diaspora" id="diaspora">
+          <button onclick="selDiaspora(this)">Freshy</button>
+          <button onclick="selDiaspora(this)">Long-term settled</button>
+          <button onclick="selDiaspora(this)">Second generation</button>
+          <button onclick="selDiaspora(this)">Traditional</button>
+          <button onclick="selDiaspora(this)">Modern</button>
+          <button onclick="selDiaspora(this)">Bold</button>
+        </div>
+      </div>`;
+    } else if (step.folder) {
+      div.innerHTML = `<div class="grid" id="grid-${i}"></div>`;
+    } else {
+      div.innerHTML = `<div class="diaspora" id="intensity">
+        ${step.items.map(it => `<button onclick="selIntensity(this, '${it.id}')">${it.label}</button>`).join("")}
+      </div>`;
+    }
+    container.appendChild(div);
+    if (step.folder) renderGrid(i);
+  });
+  updateNav();
+  renderSaved();
+}
+function renderGrid(i) {
+  const step = steps[i];
+  const grid = document.getElementById("grid-" + i);
+  step.items.forEach(item => {
+    const pin = document.createElement("div");
+    pin.className = "pin";
+    pin.innerHTML = `<img src="${item.file}" alt="${item.label}"><div class="check">✓</div><div class="label">${item.label}</div>`;
+    pin.onclick = () => select(i, item.id, pin);
+    grid.appendChild(pin);
+  });
+}
+function select(i, id, pin) {
+  const step = steps[i];
+  document.querySelectorAll("#grid-" + i + " .pin").forEach(p => p.classList.remove("selected"));
+  pin.classList.add("selected");
+  selections[step.key] = id;
+}
+function selDiaspora(btn) {
+  document.querySelectorAll("#diaspora button").forEach(b => b.classList.remove("selected"));
+  btn.classList.add("selected");
+  selections.diaspora = btn.textContent;
+}
+function selIntensity(btn, id) {
+  document.querySelectorAll("#intensity button").forEach(b => b.classList.remove("selected"));
+  btn.classList.add("selected");
+  selections.intensity = id;
+}
+function nextStep() {
+  if (current < steps.length - 1) { current++; showStep(); }
+}
+function prevStep() {
+  if (current > 0) { current--; showStep(); }
+}
+function showStep() {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("screen-" + current).classList.add("active");
+  document.getElementById("outputScreen").classList.remove("active");
+  updateNav();
+}
+function updateNav() {
+  document.getElementById("stepLabel").textContent = steps[current].name;
+  document.getElementById("progressBar").style.width = ((current / (steps.length - 1)) * 100) + "%";
+  document.getElementById("backBtn").style.display = current > 0 ? "block" : "none";
+  document.getElementById("nextBtn").style.display = current < steps.length - 1 ? "block" : "none";
+  document.getElementById("generateBtn").style.display = current === steps.length - 1 ? "block" : "none";
+}
+function setDetail(level) {
+  detailLevel = level;
+  document.querySelectorAll(".detail-btns button").forEach(b => b.classList.remove("active"));
+  event.target.classList.add("active");
+  if (document.getElementById("outputScreen").classList.contains("active")) generate();
+}
+function generate() {
+  const name = document.getElementById("name").value || "Nasreen";
+  const age = document.getElementById("age").value || "38";
+  const d = selections.diaspora || "long-term settled";
+  const parts = [];
+  parts.push(`${name}, ${age}-year-old British Bangladeshi / Sylheti woman, ${d} diaspora`);
+  if (selections.face) parts.push(`${selections.face} face shape`);
+  if (selections.body) parts.push(`${selections.body} body`);
+  if (selections.breast) parts.push(`${selections.breast} breasts`);
+  if (selections.bustunder) parts.push(`${selections.bustunder} bust under clothes`);
+  if (selections.rear) parts.push(`${selections.rear} rear`);
+  if (selections.clothing) parts.push(`wearing ${selections.clothing}`);
+  if (selections.scarf) parts.push(`${selections.scarf}`);
+  if (selections.fit) parts.push(`${selections.fit} fit`);
+  if (selections.makeup) parts.push(`${selections.makeup} makeup`);
+  if (selections.lips) parts.push(`${selections.lips} lips`);
+  if (selections.hair) parts.push(`${selections.hair} hair`);
+  if (selections.accessories) parts.push(`${selections.accessories} accessories`);
+  if (selections.expression) parts.push(`${selections.expression} expression`);
+  if (selections.setting) parts.push(`in ${selections.setting}`);
+  if (selections.pose) parts.push(`${selections.pose} pose`);
+  const intensity = selections.intensity || "everyday";
+  let prompt = parts.join(", ") + ". Ordinary phone snapshot, East London domestic lighting, natural skin texture.";
+  if (detailLevel === "medium") prompt += " Realistic proportions, soft ambient light, slight grain, candid moment.";
+  if (detailLevel === "detailed") prompt += " Highly detailed skin pores and fabric texture, natural body weight and gravity, soft window light mixed with warm indoor lighting, slight motion blur on edges, authentic phone camera noise, unposed domestic moment, shallow depth of field on face.";
+  if (intensity === "suggestive") prompt += " Slightly suggestive, modest clothing fitting closely, natural body shape visible.";
+  if (intensity === "intimate") prompt += " Intimate domestic moment, clothing slightly dishevelled, natural and unposed.";
+  if (intensity === "explicit") prompt += " Explicit, nude or partially nude, natural body, realistic lighting and skin.";
+  document.getElementById("output").textContent = prompt;
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("outputScreen").classList.add("active");
+  document.getElementById("stepLabel").textContent = "Prompt";
+}
+function genExtra(type) {
+  const base = document.getElementById("output").textContent;
+  let extra = base;
+  if (type === "facecard") extra += " Close-up face card, head and shoulders, neutral expression, soft lighting.";
+  if (type === "side") extra += " Side profile view, clear outline of face, neck and body.";
+  if (type === "rear") extra += " Rear view, showing back, hips and posture.";
+  if (type === "selfie") extra += " Selfie angle, arm extended, phone camera, casual domestic lighting.";
+  document.getElementById("output").textContent = extra;
+}
+function copyPrompt() {
+  navigator.clipboard.writeText(document.getElementById("output").textContent);
+}
+function saveLook() {
+  const look = { id: Date.now(), selections: {...selections}, detail: detailLevel, prompt: document.getElementById("output").textContent, fav: false, rank: 3 };
+  saved.push(look);
+  localStorage.setItem("auntyLooks", JSON.stringify(saved));
+  renderSaved();
+}
+function renderSaved() {
+  const section = document.getElementById("savedSection");
+  const row = document.getElementById("savedRow");
+  if (!saved.length) { section.style.display = "none"; return; }
+  section.style.display = "block";
+  const sorted = [...saved].sort((a,b) => (b.fav - a.fav) || (b.rank - a.rank));
+  row.innerHTML = "";
+  sorted.forEach(look => {
+    const card = document.createElement("div");
+    card.className = "saved-card";
+    card.innerHTML = `<span class="star">${look.fav ? "★" : "☆"}</span>
+      <div style="font-weight:600;font-size:13px">${look.selections.name || "Look"}</div>
+      <div class="rank">Rank 
+        <button onclick="event.stopPropagation(); changeRank(${look.id}, -1)">−</button>
+        <span>${look.rank}</span>
+        <button onclick="event.stopPropagation(); changeRank(${look.id}, 1)">+</button>
+      </div>
+      ${look.image ? `<img src="${look.image}" style="width:100%;height:80px;object-fit:cover;border-radius:6px;margin-top:6px">` : ""}
+      <input type="file" accept="image/*" style="margin-top:6px;font-size:11px" onclick="event.stopPropagation()" onchange="uploadImage(event, ${look.id})">`;
+    card.onclick = () => loadLook(look);
+    card.querySelector(".star").onclick = (e) => { e.stopPropagation(); look.fav = !look.fav; localStorage.setItem("auntyLooks", JSON.stringify(saved)); renderSaved(); };
+    row.appendChild(card);
+  });
+}
+function changeRank(id, delta) {
+  const look = saved.find(l => l.id == id);
+  if (!look) return;
+  look.rank = Math.max(1, Math.min(10, (look.rank || 3) + delta));
+  localStorage.setItem("auntyLooks", JSON.stringify(saved));
+  renderSaved();
+}
+function uploadImage(event, id) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const look = saved.find(l => l.id == id);
+    if (look) {
+      look.image = e.target.result;
+      localStorage.setItem("auntyLooks", JSON.stringify(saved));
+      renderSaved();
+    }
+  };
+  reader.readAsDataURL(file);
+}
+function loadLook(look) {
+  Object.assign(selections, look.selections);
+  detailLevel = look.detail || "short";
+  document.getElementById("name").value = look.selections.name || "";
+  document.getElementById("age").value = look.selections.age || "38";
+  current = steps.length - 1;
+  showStep();
+  document.getElementById("output").textContent = look.prompt;
+  document.getElementById("outputScreen").classList.add("active");
+}
+init();
+</script>
+</body>
+</html>
