@@ -473,7 +473,7 @@ function addMediaToLook(files, id) {
   if (!look) return;
   Array.from(files).forEach(file => {
     const reader = new FileReader();
-    reader.onload = e => {
+    reader.onload = async e => {
       if (file.type.startsWith("video")) {
         if (!look.videos) look.videos = [];
         look.videos.push(e.target.result);
@@ -484,6 +484,11 @@ function addMediaToLook(files, id) {
       localStorage.setItem("auntyLooks", JSON.stringify(saved));
       openCharPage(look);
       renderGallery();
+      if (gapi.client.getToken() && look.driveFolderId) {
+        const blob = await (await fetch(e.target.result)).blob();
+        const idx = (look.images||[]).length - 1;
+        await uploadFileToFolder(look.driveFolderId, `img-${idx}.jpg`, blob, blob.type || "image/jpeg");
+      }
     };
     reader.readAsDataURL(file);
   });
@@ -652,23 +657,41 @@ function connectDrive() {
   };
   tokenClient.requestAccessToken({ prompt: gapi.client.getToken() ? "" : "consent" });
 }
+async function uploadFileToFolder(folderId, filename, blob, mime) {
+  const meta = { name: filename, parents: [folderId], mimeType: mime };
+  const form = new FormData();
+  form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+  form.append("file", blob);
+  const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + gapi.client.getToken().access_token },
+    body: form
+  });
+  return res.ok;
+}
 async function createDriveFolder(look) {
+  if (!gapi.client.getToken()) return;
   const s = look.selections || {};
   const name = `${s.name || "Look"} ${s.age || ""} ${s.diaspora || ""}`.trim();
   const folderMeta = { name, mimeType: "application/vnd.google-apps.folder" };
   const folder = await gapi.client.drive.files.create({ resource: folderMeta, fields: "id" });
   const folderId = folder.result.id;
-  const meta = { name: "metadata.json", parents: [folderId] };
-  const metaBlob = new Blob([JSON.stringify(look)], { type: "application/json" });
-  const form = new FormData();
-  form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
-  form.append("file", metaBlob);
-  await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + gapi.client.getToken().access_token },
-    body: form
-  });
-  document.getElementById("driveStatus").textContent = "Saved folder: " + name;
+  look.driveFolderId = folderId;
+  // Upload metadata (without huge base64)
+  const clean = {...look, images: (look.images||[]).map((src,i)=>src.startsWith("data:")?`img-${i}.jpg`:src)};
+  const metaBlob = new Blob([JSON.stringify(clean)], { type: "application/json" });
+  await uploadFileToFolder(folderId, "metadata.json", metaBlob, "application/json");
+  // Upload actual images
+  for (let i = 0; i < (look.images||[]).length; i++) {
+    const src = look.images[i];
+    if (src.startsWith("data:")) {
+      const resp = await fetch(src);
+      const blob = await resp.blob();
+      await uploadFileToFolder(folderId, `img-${i}.jpg`, blob, blob.type || "image/jpeg");
+    }
+  }
+  localStorage.setItem("auntyLooks", JSON.stringify(saved));
+  document.getElementById("driveStatus").textContent = "Saved: " + name;
 }
 async function loadFromDrive() {
   try {
