@@ -125,6 +125,7 @@ button { padding: 12px; border: none; border-radius: 20px; font-size: 15px; font
   <div class="add-bar">
     <input type="file" id="fileUpload" accept="image/*,video/*" multiple style="display:none" onchange="handleFiles(this.files)">
     <button onclick="document.getElementById('fileUpload').click()">Upload</button>
+    <button id="desiToggle" onclick="toggleDesi()" style="background:var(--border);color:var(--text)">Desi: On</button>
     <input id="pasteInput" placeholder="Paste image, Reddit or video link" onpaste="handlePaste(event)" onkeydown="if(event.key==='Enter')handleLink(this.value)">
     <button onclick="handleLink(document.getElementById('pasteInput').value)">Add</button>
   </div>
@@ -174,6 +175,7 @@ let saved = JSON.parse(localStorage.getItem("auntyLooks") || "[]");
 let galleryItems = JSON.parse(localStorage.getItem("auntyGallery") || "[]");
 let current = 0, detailLevel = "short", selections = {};
 let galleryFilter = { desi: "all", type: "all" };
+let lastDesi = localStorage.getItem("lastDesi") !== "false";
 let lightboxItems = [], lightboxIndex = 0;
 
 const steps = [
@@ -238,6 +240,11 @@ const steps = [
   ]}
 ];
 
+function toggleDesi() {
+  lastDesi = !lastDesi;
+  localStorage.setItem("lastDesi", lastDesi);
+  document.getElementById("desiToggle").textContent = "Desi: " + (lastDesi ? "On" : "Off");
+}
 function init() {
   const container = document.getElementById("screens");
   steps.forEach((step, i) => {
@@ -268,6 +275,11 @@ function init() {
   renderSaved();
   renderGallery();
   if (localStorage.getItem("theme") === "light") document.body.classList.add("light");
+  if (localStorage.getItem("driveConnected") === "1") {
+    setTimeout(() => { if (tokenClient) connectDrive(); }, 800);
+  }
+  const dt = document.getElementById("desiToggle");
+  if (dt) dt.textContent = "Desi: " + (lastDesi ? "On" : "Off");
 }
 
 function renderGrid(i) {
@@ -352,7 +364,7 @@ function saveLook() {
     images: [],
     videos: [],
     thumbIndex: 0,
-    desi: true
+    desi: lastDesi
   };
   saved.push(look);
   localStorage.setItem("auntyLooks", JSON.stringify(saved));
@@ -450,7 +462,11 @@ function deleteLook(id) {
 }
 function setThumb(id, idx) {
   const look = saved.find(l => l.id == id);
-  if (look) { look.thumbIndex = idx; localStorage.setItem("auntyLooks", JSON.stringify(saved)); openCharPage(look); renderSaved(); }
+  if (!look) return;
+  look.thumbIndex = idx;
+  localStorage.setItem("auntyLooks", JSON.stringify(saved));
+  openCharPage(look);
+  renderSaved();
 }
 function addMediaToLook(files, id) {
   const look = saved.find(l => l.id == id);
@@ -503,7 +519,9 @@ function renderGallery() {
 }
 function setGalleryFilter(key, val, btn) {
   galleryFilter[key] = val;
-  document.querySelectorAll("#galleryFilters .chip").forEach(c => c.classList.remove("active"));
+  document.querySelectorAll("#galleryFilters .chip").forEach(c => {
+    if (c.onclick && c.onclick.toString().includes(key)) c.classList.remove("active");
+  });
   btn.classList.add("active");
   renderGallery();
 }
@@ -539,7 +557,7 @@ function handleFiles(files) {
   Array.from(files).forEach(file => {
     const reader = new FileReader();
     reader.onload = e => {
-      const item = { type: file.type.startsWith("video") ? "video" : "image", src: e.target.result, desi: true, id: Date.now() };
+      const item = { type: file.type.startsWith("video") ? "video" : "image", src: e.target.result, desi: lastDesi, id: Date.now() };
       galleryItems.push(item);
       localStorage.setItem("auntyGallery", JSON.stringify(galleryItems));
       renderGallery();
@@ -566,7 +584,7 @@ function handleLink(url) {
   if (url.includes("reddit.com")) {
     fetchReddit(url);
   } else if (url.match(/\.(mp4|webm|mov)/i) || url.includes("youtu") || url.includes("v.redd.it")) {
-    galleryItems.push({ type: "video", src: url, desi: true, id: Date.now() });
+    galleryItems.push({ type: "video", src: url, desi: lastDesi, id: Date.now() });
     localStorage.setItem("auntyGallery", JSON.stringify(galleryItems));
     renderGallery();
   } else {
@@ -583,20 +601,20 @@ async function fetchReddit(url) {
     if (!post) throw new Error("no post");
     let added = 0;
     if (post.url && post.url.match(/\.(jpg|jpeg|png|gif|webp)/i)) {
-      galleryItems.push({ type: "image", src: post.url, desi: true, id: Date.now() });
+      galleryItems.push({ type: "image", src: post.url, desi: lastDesi, id: Date.now() });
       added++;
     }
     if (post.gallery_data) {
       post.gallery_data.items.forEach(item => {
         const media = post.media_metadata?.[item.media_id];
         if (media?.s?.u) {
-          galleryItems.push({ type: "image", src: media.s.u.replace(/&/g, "&"), desi: true, id: Date.now() + Math.random() });
+          galleryItems.push({ type: "image", src: media.s.u.replace(/&/g, "&"), desi: lastDesi, id: Date.now() + Math.random() });
           added++;
         }
       });
     }
     if (post.is_video && post.media?.reddit_video?.fallback_url) {
-      galleryItems.push({ type: "video", src: post.media.reddit_video.fallback_url, desi: true, id: Date.now() });
+      galleryItems.push({ type: "video", src: post.media.reddit_video.fallback_url, desi: lastDesi, id: Date.now() });
       added++;
     }
     if (added) {
